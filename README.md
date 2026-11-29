@@ -15,6 +15,7 @@ A browser-based designer for 3D-printable lampshades and their fittings. Shape t
     - **Socket adapter** for pendants.
   - Optional **bottom cover** (twist-lock with a wedge that locks it tight, or a snap-in bar), **puck riser** and a **diffuser** inside the shade over the puck (support-free cone, or flat with slicer supports; optional centre vent hole).
 - **Shape › Base** – set the table base’s size and give it the shade’s cross-section and patterns (lined up with the locked shade) or its own sides and twist; the lock, cavity, cover and vents inside are never touched.
+- **Lean** (Shape › Shade) – bend the shade over to one side like a nodding flower, its rim tilting with it; the bottom, twist lock and base are unchanged and it still prints upright.
 - **Legs** (Shape › Base) – stand the base on 3–6 splayed legs that plug into angled sockets in its underside. The base still prints flat; each leg prints standing on its wide end, or the sockets take wooden dowels of the same Ø.
 - **Shade skirt** – an outer shell carries the shade’s outline down over a neck on the base, so shade and base read as one form; it prints from the bed without supports.
 - **Light-source presets** – one click applies a whole puck/slot/diffuser/cable/cover setup (built-in *3mm LED Puck*), and you can save your own.

@@ -367,7 +367,7 @@ const PRINTERS = {
 const LIGHT_TEMPS = { 2200: '#ff9e4a', 2700: '#ffb46b', 3000: '#ffc184', 4000: '#ffd9b5', 5000: '#ffeedd', 6500: '#fffbf7' };
 // Lamp ideas: whole-look starting points (shade shape and texture, base shape, colours). Applying one replaces those
 // settings only; the light source, twist-lock and print settings stay as they are.
-const LOOK_KEYS = ['height', 'width', 'aspect', 'smooth', 'curve', 'profile', 'sides', 'round', 'twist', 'twistStyle', 'wall', 'pat', 'fadeConn', 'fadeOpen',
+const LOOK_KEYS = ['height', 'width', 'aspect', 'smooth', 'curve', 'profile', 'sides', 'round', 'twist', 'twistStyle', 'lean', 'leanFrom', 'leanDir', 'wall', 'pat', 'fadeConn', 'fadeOpen',
   'parts', 'baseStyle', 'baseD', 'baseTopD', 'baseH', 'baseSides', 'baseRound', 'baseTwist', 'basePat', 'basePatScale', 'baseFade', 'shadeBlend', 'color', 'baseColor', 'legs', 'legN', 'legLen', 'legD', 'legTaper', 'legSplay', 'legDepth'];
 const LOOKS = {
   'Mushroom dome': { height: 115, profile: [[0, 104], [0.4, 98], [0.78, 76], [1, 50]], smooth: 0.1, fadeConn: 3, fadeOpen: 2,
@@ -408,6 +408,10 @@ const LOOKS = {
     pat: { rings: { on: true, count: 26, depth: 1.1, sharp: 2.5 } },
     baseStyle: 'plain', baseD: 120, baseTopD: 104, baseH: 30, legs: true, legN: 4, legLen: 110, legD: 12, legTaper: 0.6, legSplay: 24, legDepth: 15,
     color: '#fbf7ee', baseColor: '#1f1d1c' },
+  'Nodding bud': { height: 150, profile: [[0, 64], [0.4, 82], [0.85, 80], [1, 70]], sides: 5, round: 0.85, twist: 20, twistStyle: 'ease',
+    lean: 22, leanFrom: 0.15, leanDir: 90,
+    pat: { noise: { on: true, scale: 5, depth: 0.6, octaves: 2, seed: 11 } },
+    baseStyle: 'custom', baseSides: 0, baseD: 110, baseTopD: 80, baseH: 140, basePat: false, color: '#f2a0b4', baseColor: '#6f9a85' },
   'Accordion mushroom': { height: 115, profile: [[0, 104], [0.45, 98], [0.8, 82], [1, 72]], smooth: 0.1, fadeConn: 2, fadeOpen: 6,
     pat: { rings: { on: true, count: 14, depth: 1.1, sharp: 0.7 } },
     baseStyle: 'custom', baseSides: 0, baseD: 84, baseTopD: 74, baseH: 95, basePat: true, color: '#f6b89a', baseColor: '#8f9ae0' },
@@ -461,7 +465,7 @@ const DEFAULT = {
   v: 1,
   height: 170, width: 1, aspect: 1, smooth: 0.15, curve: 'smooth',
   profile: [[0, 55], [0.45, 82], [1, 60]],
-  sides: 0, round: 0.35, twist: 0, twistStyle: 'linear', flareShape: false, wall: 1.6,
+  sides: 0, round: 0.35, twist: 0, twistStyle: 'linear', lean: 0, leanFrom: 0.3, leanDir: 0, flareShape: false, wall: 1.6,
   pat: {
     ribs:    { on: false, count: 24, depth: 2, sharp: 1.5 },
     spiral:  { on: true, count: 24, turns: 0.6, depth: 2.5, sharp: 1.5 },
@@ -622,6 +626,15 @@ function buildShade(N, layer) {
   const twR = P.twist * DEG;
   const twAt = t => P.twistStyle === 'ease' ? twR * t * t * (3 - 2 * t) : P.twistStyle === 'wave' ? twR * Math.sin(Math.PI * t) : twR * t;
   const lim = P.overhang * DEG;
+  // Lean: above `leanFrom` of its height the body bends over to one side like a bent tube. Its centre line slides
+  // sideways as u² (so the bend starts with no kink) and reaches the `lean` angle at the top; each cross-section turns
+  // to stay square to it, so the rim tilts with the lean and the wall leans no more than the centre line does. Below
+  // the bend nothing changes: the bottom, the twist lock and the base stay exactly as they are.
+  const z0L = P.leanFrom * H, spanL = Math.max(1, H - z0L), kL = Math.tan(P.lean * DEG) / (2 * spanL);
+  const leanAt = zz => { const u = Math.max(0, zz - z0L); return kL * u * u; };
+  const leanSlope = zz => 2 * kL * Math.max(0, zz - z0L);
+  // direction measured on the base (0° = cable exit): a twist-lock shade sits turned back by the lock's turn once locked
+  const lDir = (P.leanDir + (P.mount === 'twist' && !combined() ? P.turn : 0)) * DEG, lcx = Math.cos(lDir), lcy = Math.sin(lDir);
   const cosA = new Float64Array(N), sinA = new Float64Array(N), ang = new Float64Array(N);
   for (let j = 0; j < N; j++) { ang[j] = TAU * j / N; cosA[j] = Math.cos(ang[j]); sinA[j] = Math.sin(ang[j]); }
 
@@ -767,21 +780,30 @@ function buildShade(N, layer) {
   const M = nT + nB + 1, NM = N * M;
   const pos = new Float32Array(NM * 2 * 3), rowZ = new Float64Array(M), rowMinIn = new Float64Array(M);
   const O = new Float64Array(N), I = new Float64Array(N);
-  let maxR = 0;
+  let maxR = 0, zTopMax = 0;
   for (let i = 0; i < M; i++) {
-    let z;
+    let z, L = 0, lc = 1, ls = 0;
     if (i < nT) {
       const s = i / nT; z = zStart + s * transH;
       flare.row(s, O, I);   // neck rows (see makeNeck)
-    } else { const zz = (i - nT) / nB * H; z = zb + zz; rowBody(zz, O, I); }
+    } else {
+      const zz = (i - nT) / nB * H; z = zb + zz; rowBody(zz, O, I);
+      L = leanAt(zz); const ph = Math.atan(leanSlope(zz)); lc = Math.cos(ph); ls = Math.sin(ph);
+    }
     rowZ[i] = z;
     let mi = 1e9;
+    const put = (k, r, j) => {   // a point of this row's cross-section, turned square to the bent centre line
+      const x0 = r * cosA[j], y0 = r * sinA[j];
+      if (!L && !ls) { pos[k] = x0; pos[k + 1] = y0; pos[k + 2] = z; return r; }
+      const p = x0 * lcx + y0 * lcy, q = y0 * lcx - x0 * lcy, al = p * lc + L;
+      pos[k] = al * lcx - q * lcy; pos[k + 1] = al * lcy + q * lcx; pos[k + 2] = z - p * ls;
+      if (pos[k + 2] > zTopMax) zTopMax = pos[k + 2];
+      return Math.hypot(pos[k], pos[k + 1]);   // distance from the lamp's axis, where the light sits
+    };
     for (let j = 0; j < N; j++) {
-      const ko = (i * N + j) * 3, ki = (NM + i * N + j) * 3;
-      pos[ko] = O[j] * cosA[j]; pos[ko + 1] = O[j] * sinA[j]; pos[ko + 2] = z;
-      pos[ki] = I[j] * cosA[j]; pos[ki + 1] = I[j] * sinA[j]; pos[ki + 2] = z;
-      if (I[j] < mi) mi = I[j];
-      if (O[j] > maxR) maxR = O[j];
+      const ro = put((i * N + j) * 3, O[j], j), ri = put((NM + i * N + j) * 3, I[j], j);
+      if (ri < mi) mi = ri;
+      if (ro > maxR) maxR = ro;
     }
     rowMinIn[i] = mi;
   }
@@ -802,7 +824,7 @@ function buildShade(N, layer) {
   }
   const rMid0 = new Float64Array(N);
   for (let j = 0; j < N; j++) rMid0[j] = (o0[j] + i0[j]) / 2;
-  return { pos, idx, N, M, rowZ, rowMinIn, rMid0, rIn0: i0, rOut0: o0, zStart, transH, zb, H, maxR, zEnd: rowZ[M - 1] };
+  return { pos, idx, N, M, rowZ, rowMinIn, rMid0, rIn0: i0, rOut0: o0, zStart, transH, zb, H, maxR, zEnd: Math.max(rowZ[M - 1], zTopMax), leanTop: leanAt(H), leanZ0: zb + z0L };
 }
 
 function meshVolume(pos, idx) {
@@ -2076,6 +2098,12 @@ function update() {
       const okH = P.holeD < P.collarD - 4;
       if (!comb) checks.push([okH, okH ? `Socket Ø${P.holeD} sits inside the Ø${P.collarD} collar` : `Collar Ø${P.collarD} is too small for the Ø${P.holeD} socket`]);
     }
+    if (P.lean > 0) {
+      const foot = legsOn() ? legLayout(B).footR : comb ? S.rOut0.reduce((a, b) => Math.min(a, b), 1e9) : Math.max(B.Rb, 20);
+      const ok = S.leanTop <= 0.8 * foot;
+      checks.push([ok, ok ? `Leans ${fmt(P.lean)}°: the top sits ${fmt(S.leanTop)} mm off centre` : `The top leans ${fmt(S.leanTop)} mm off centre, past the foot (Ø${fmt(2 * foot)}) — it may tip; lean less, start the bend higher or widen the base`]);
+      if (diffuserOn()) { const g = diffuserGeom(S); if (g.zTop > S.leanZ0) checks.push([false, 'The diffuser reaches above where the bend starts — raise “Bend starts at” above it']); }
+    }
     if (legsOn()) {
       const LL = legLayout(B), total = LL.zHub + B.f + S.zEnd;
       checks.push([!lastLegClash, lastLegClash ? 'A leg socket runs into the light-source pocket, plug hole or cable channel — shorten the socket depth, reduce the splay or widen the base’s bottom' : `${LL.legs.length} leg sockets Ø${fmt(2 * LL.rs)} × ${fmt(P.legDepth)} mm at ${fmt(P.legSplay)}°: the base stands ${fmt(LL.zHub)} mm up, feet span Ø${fmt(2 * LL.footR)}`]);
@@ -2608,6 +2636,12 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Corner rounding', 'round', 0, 1, 0.01, '', () => P.sides >= 3);
   slider(p, 'Twist', 'twist', -360, 360, 1, '°');
   segmented(p, 'Twist curve', 'twistStyle', { linear: 'Linear', ease: 'Ease', wave: 'Wave' }, () => P.twist !== 0);
+  h3(p, 'Lean');
+  slider(p, 'Lean', 'lean', 0, 35, 0.5, '°');
+  note(p, 'Bends the shade over to one side like a nodding flower, by this angle at the top; the rim tilts with it. Only the part above <b>Bend starts at</b> bends, so the bottom, the twist lock and the base stay exactly as they are, and it still prints upright without supports as long as the leaning side stays within your overhang limit: watch the overhang check. A shade that flares out a lot can lean less before it turns red.');
+  slider(p, 'Bend starts at', 'leanFrom', 0, 0.8, 0.01, '× height', () => P.lean > 0);
+  slider(p, 'Lean direction', 'leanDir', 0, 359, 1, '°', () => P.lean > 0);
+  note(p, 'Which way it leans, round the lamp from the cable exit (0°).', () => P.lean > 0);
 
   h3(p, 'Twist lock', () => twistOn() && !combined());
   slider(p, 'Collar inner Ø', 'collarD', 30, 160, 0.5, 'mm', twistOn);
@@ -3132,7 +3166,13 @@ function stlBlob(mesh) {
 }
 const QUALITY = { standard: { n: 240, layer: 0.8, seg: 128 }, fine: { n: 360, layer: 0.5, seg: 192 }, ultra: { n: 540, layer: 0.3, seg: 256 } };
 const busy = document.getElementById('busy');
-function buildPart(name, q) {   // watertight part in print orientation
+// zero-volume specks that CSG can leave where surfaces graze each other: dropped, so a slicer never shows stray bits
+function dropSpecks(m) {
+  const pcs = m.decompose().map(keep);
+  return pcs.length > 1 && pcs.some(x => Math.abs(x.volume()) < 1) ? keep(W.Manifold.compose(pcs.filter(x => Math.abs(x.volume()) >= 1))) : m;
+}
+function buildPart(name, q) { return dropSpecks(buildPartRaw(name, q)); }
+function buildPartRaw(name, q) {   // watertight part in print orientation
   if (name === 'shade') {
     const S = buildShade(q.n, q.layer);
     const body = keep(new W.Manifold(new W.Mesh({ numProp: 3, vertProperties: S.pos, triVerts: S.idx })));
