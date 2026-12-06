@@ -265,6 +265,7 @@ main canvas { display: block; width: 100%; height: 100%; }
           <button class="mi" id="expBase" title="Export the base on its own"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span><b>Base</b><small>STL of the base only</small></span></button>
           <button class="mi" id="expCover" title="Export the bottom cover on its own" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span><b>Cover</b><small>STL of the bottom cover only</small></span></button>
           <button class="mi" id="expLegs" title="Export one leg (print one per leg)" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span><b>Leg</b><small>STL of one leg — print one per leg</small></span></button>
+          <button class="mi" id="expVad" title="Export the vase-mode adapter ring (print it in normal mode)" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span><b>Vase adapter</b><small>Socket ring + collar — print normally, glue in</small></span></button>
           </div></div>
       </div>
     </div>
@@ -436,6 +437,15 @@ const LOOKS = {
   'Moon': { height: 170, profile: [[0, 70], [0.2, 92], [0.5, 100], [0.8, 90], [1, 64]], smooth: 0.3,
     pat: { noise: { on: true, scale: 10, depth: 1.6, octaves: 3, seed: 4 } },
     baseStyle: 'plain', baseD: 90, baseTopD: 82, baseH: 22, color: '#f4f1ea', baseColor: '#2b2b2d' },
+  'Silk wave': { height: 185, profile: [[0, 70], [0.5, 92], [1, 74]], smooth: 0.2, twist: 70, twistStyle: 'wave', fadeConn: 0, fadeOpen: 0,
+    pat: { ribs: { on: true, count: 5, depth: 9, sharp: 0.8 }, spiral: { on: true, count: 150, turns: 0, depth: 0.5, sharp: 1 } },
+    baseStyle: 'plain', baseD: 110, baseTopD: 98, baseH: 26, color: '#f6efe2', baseColor: '#8a5a3a' },
+  'Twisted swirl': { height: 170, profile: [[0, 66], [0.45, 94], [1, 72]], smooth: 0.2, twist: 150, twistStyle: 'linear', fadeConn: 0, fadeOpen: 0,
+    pat: { ribs: { on: true, count: 3, depth: 14, sharp: 0.7 } },
+    baseStyle: 'plain', baseD: 104, baseTopD: 92, baseH: 26, color: '#f1ece4', baseColor: '#c9a24a' },
+  'Ribbon twist': { height: 180, profile: [[0, 64], [0.5, 86], [1, 70]], smooth: 0.2, twist: 220, twistStyle: 'ease', fadeConn: 0, fadeOpen: 0,
+    pat: { ribs: { on: true, count: 4, depth: 10, sharp: 1.2 }, spiral: { on: true, count: 120, turns: 0, depth: 0.4, sharp: 1 } },
+    baseStyle: 'plain', baseD: 104, baseTopD: 92, baseH: 26, color: '#f4eee6', baseColor: '#2b2b2d' },
   'Spiral cone': { height: 180, profile: [[0, 66], [1, 108]], curve: 'linear', smooth: 0,
     pat: { spiral: { on: true, count: 18, turns: 0.7, depth: 3, sharp: 1.2 } },
     baseStyle: 'custom', baseSides: 0, baseD: 96, baseTopD: 82, baseH: 70, basePat: true, color: '#7fb3c8', baseColor: '#e9e2d6' },
@@ -478,7 +488,8 @@ const DEFAULT = {
   fadeConn: 10, fadeOpen: 4,
   orient: 'table', mount: 'twist',
   fitting: 'E27', holeD: 40.5, socketD: 44,
-  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet',
+  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0,
+  vase: false, vaseWall: 0.6, vaseFit: 0.15, vaseCollar: 10, vaseCollarT: 1.6, vaseLip: 1.2,
   baseType: 'table', insert: 'puck', puck: 'p60', puckD: 60, puckH: 8.2, plugD: 20.5, pushHole: false, puckFit: 0, puckRecess: 0,
   slotD: 33, slotH: 5, slotW: 6, seatDepth: 2, slotPlateT: 2, fingerRoom: 4, slotStyle: 'funnel', underPuck: 'flat', underGap: 2, intake: false, intakeN: 4, intakeD: 4, baseStyle: 'plain', baseLock: false, parts: 'two', chamberWall: 2, hollow: true, hollowT: 2, hollowRibs: 6, shellChamfer: 3, shadeBlend: 0, skirt: false, skirtMode: 'auto', skirtPlateT: 2, skirtChamfer: 4, skirtRibs: 3, skirtRibW: 2, baseSides: 6, baseRound: 0.35, baseTwist: 0, basePat: true, basePatScale: 1, baseFade: 3,
   legs: false, legN: 3, legLen: 120, legD: 12, legTaper: 0.6, legSplay: 18, legDepth: 16, legFit: 0.2,
@@ -1107,7 +1118,26 @@ function shadeConnector(S, seg, overlap = 0.4) {
     const rOut = new Float64Array(S.N);
     for (let i = 0; i < S.M && S.rowZ[i] <= T + 1.5; i++) for (let j = 0; j < S.N; j++) { const k = (i * S.N + j) * 3; rOut[j] = Math.max(rOut[j], Math.hypot(S.pos[k], S.pos[k + 1]) + 1); }
     let part;
-    if (P.ringStyle === 'disc') part = extrudeXS([contour(rOut)], T);
+    const rise = P.ringRise;
+    if (rise > 0) {
+      // Raised ring: the hub sits `rise` up inside the shade, carried on a 45° funnel that runs down and out to the wall
+      // (a flat band along the bottom where the wall is wider than the funnel). The socket then sits up inside the
+      // shade, out of sight. The funnel leans 45°, so it prints without support; its plate is T thick across the slope.
+      const hubR = holeR + P.hubW, tv = T * Math.SQRT2, big = S.maxR + 10, rb0 = hubR + T - tv;
+      part = revolve([[holeR, rise], [rb0, rise], [rb0 + rise, 0], [big, 0], [big, T], [hubR + rise, T], [hubR, rise + T], [holeR, rise + T]], 360, seg);
+      if (P.ringStyle === 'spokes') {
+        // light windows between the spokes, pointed toward the hub: their upper edges climb ≥ 40°, so no bridging
+        const n = P.spokes, minIn = Math.min(...S.rIn0);
+        const ra = hubR + 1.5, rb = Math.min(hubR + rise - 2, minIn - 3), t30 = Math.tan(30 * DEG);
+        const yl = Math.min((rb - ra) * t30, rb * Math.sin(Math.PI / n) - P.spokeW / 2 - 1);
+        if (rb - ra > 6 && yl > 2) {
+          const xa = ra + yl / t30, win = extrudeXS([[[ra, 0], [xa, -yl], [rb, -yl], [rb, yl], [xa, yl]]], rise + T + 4);
+          const cuts = [];
+          for (let k = 0; k < n; k++) cuts.push(rotZ(tr(win, 0, 0, -2), k * 360 / n + 90 + 180 / n));
+          part = sub(part, uni(cuts));
+        }
+      }
+    } else if (P.ringStyle === 'disc') part = extrudeXS([contour(rOut)], T);
     else {
       const hubR = holeR + P.hubW;
       const list = [cyl(T, hubR, hubR, seg)];
@@ -1123,8 +1153,8 @@ function shadeConnector(S, seg, overlap = 0.4) {
       part = uni(list);
     }
     part = keep(part.intersect(shadeFill(S)));
-    if (P.ringFillet > 0) part = uni([part, ringFilletSolid(S)]);
-    return sub(part, tr(cyl(T + 2, holeR, holeR, seg), 0, 0, -1));
+    if (P.ringFillet > 0 && !(rise > 0)) part = uni([part, ringFilletSolid(S)]);
+    return sub(part, tr(cyl(T + rise + 2, holeR, holeR, seg), 0, 0, -1));
   }
   if (P.mount === 'twist' && !combined()) {
     const Ri = P.collarD / 2, Ro = Ri + P.collarWall, d = P.lugDepth, lh = P.lugH;
@@ -1571,6 +1601,42 @@ function shellVents(B, Rmax) {
   return out;
 }
 // Solid filling the shade's outer surface (rows from S), for trimming things into its wall.
+// Vase mode: the slicer prints the shade as one spiralling line, so it can't carry a ring or spokes. The shade exports
+// as its plain outer form (the slicer makes the single wall), and a separate adapter, printed normally, holds the
+// socket: the shade ring (flat, or raised on its funnel) inside a collar that fits up inside the shade's bottom, with a
+// thin lip underneath that the shade's edge sits on, flush with its outside. Glue the shade onto the collar.
+const vaseOn = () => P.vase && P.mount !== 'twist';
+const rowXS = (S, i) => { const pts = [], o = i * S.N * 3; for (let j = 0; j < S.N; j++) pts.push([S.pos[o + j * 3], S.pos[o + j * 3 + 1]]); return keep(new W.CrossSection([pts], 'Positive')); };
+// the shade's outside, offset in by d (a true offset, so ribs and lobes keep an even gap), as 1 mm slabs from z0 to z1;
+// each slab fits inside every row of the outside it spans, so it never pokes through a twisting or flaring wall
+function insetStack(S, d, z0, z1, step = 1) {
+  const list = [];
+  for (let z = z0; z < z1 - 1e-6; z += step) {
+    const h = Math.min(step, z1 - z);
+    let cs = null;
+    for (let i = 0; i < S.M; i++) {
+      if (S.rowZ[i] < z - 0.6 || S.rowZ[i] > z + h + 0.6) continue;
+      const c = keep(rowXS(S, i).offset(-d, 'Round', 2, 48));
+      cs = cs ? keep(cs.intersect(c)) : c;
+    }
+    if (cs && !cs.isEmpty()) list.push(tr(keep(cs.extrude(h)), 0, 0, z));
+  }
+  return uni(list);
+}
+function vaseAdapter(S, seg) {
+  const T = P.plateT, rise = P.ringRise > 0 ? P.ringRise : 0, d1 = P.vaseWall + P.vaseFit, d2 = d1 + P.vaseCollarT, holeR = P.holeD / 2;
+  // the collar reaches at least to where the ring meets the wall
+  const hubR = holeR + P.hubW, rMin = Math.min(...S.rOut0) - d1;
+  const zMeet = rise > 0 ? Math.min(rise + T, Math.max(T, rise + T - (rMin - hubR))) : T + (P.ringFillet > 0 ? P.ringFillet : 0);
+  const top = Math.max(P.vaseCollar, zMeet + 2);
+  const outer = insetStack(S, d1, 0, Math.max(top, rise + T + 1));
+  const ring = keep(shadeConnector(S, seg).intersect(outer));
+  const collar = keep(insetStack(S, d1, 0, top).subtract(insetStack(S, d2, -1, top + 1)));
+  const lipXS = keep(rowXS(S, 0).subtract(keep(rowXS(S, 0).offset(-d2, 'Round', 2, 48))));
+  const lip = tr(keep(lipXS.extrude(P.vaseLip + 0.01)), 0, 0, -P.vaseLip);
+  const all = sub(uni([ring, collar, lip]), tr(cyl(rise + T + 4, holeR, holeR, seg), 0, 0, -P.vaseLip - 1));
+  return tr(all, 0, 0, P.vaseLip);
+}
 function shadeFill(S) {
   const N = S.N, M = S.M, NM = N * M;
   const v = new Float32Array(NM * 3 + 6); v.set(S.pos.subarray(0, NM * 3));
@@ -2066,7 +2132,7 @@ function update() {
   const fit = FITTINGS[P.fitting] || FITTINGS.E27;
   let lightZ = null;
   if (P.mount === 'ring' || (twist && B.insert === 'socket')) {
-    const z0 = twist ? B.f - P.plateT : 0, br = P.holeD / 2 - 0.5;
+    const z0 = twist ? B.f - P.plateT : P.mount === 'ring' ? P.ringRise + (vaseOn() ? P.vaseLip : 0) : 0, br = P.holeD / 2 - 0.5;
     ghostGroup.add(zCyl(P.socketD / 2 - 1, P.socketD / 2 - 1, 42, z0 - 44));
     ghostGroup.add(zCyl(br, br, 14, z0 - 2));
     ghostGroup.add(zCyl(fit.bulbR * 0.45, fit.bulbR * 0.5, fit.bulbZ - fit.bulbR * 0.6 - 12, z0 + 12, glowMat));
@@ -2207,6 +2273,8 @@ function update() {
   document.querySelector('#expShade span small').textContent = combined() ? 'STL of the one-piece base and shade' : 'STL of the shade only';
   document.getElementById('expCover').hidden = document.getElementById('tbCover').hidden = !(twist && coverActive(B));
   document.getElementById('expLegs').hidden = !legsOn();
+  document.getElementById('expVad').hidden = !(vaseOn() && P.mount === 'ring');
+  document.querySelector('#expShade span small').textContent = vaseOn() ? 'Outer form for the slicer’s vase mode' : combined() ? 'STL of the one-piece base and shade' : 'STL of the shade only';
   document.querySelector('#expBase span').textContent = B.adapter ? 'Adapter' : 'Base';
   document.getElementById('expPlate').hidden = !twist;
   document.getElementById('tbExplode').hidden = !twist;
@@ -2298,7 +2366,7 @@ function plateParts(B, shadeR) {   // footprint radii from the preview (parts ar
     if (coverActive(B)) { const k = coverShape(B); parts.push({ name: 'cover', r: k.rect ? Math.hypot(k.hx, k.hw) : k.R + 1.2 }); }
     if (legsOn()) for (let k = 0; k < Math.round(P.legN); k++) parts.push({ name: 'leg', r: P.legD / 2 + 0.5 });
   }
-  return parts;
+  return parts;   // vase mode: the adapter prints in normal mode, so it goes on its own plate (exported on its own)
 }
 function frame(bb) {
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
@@ -2833,7 +2901,19 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Hub width', 'hubW', 3, 14, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
   slider(p, 'Wall joint fillet', 'ringFillet', 0, 8, 0.5, 'mm', ringOn);
   segmented(p, 'Joint shape', 'ringFilletStyle', { fillet: 'Fillet', chamfer: 'Chamfer' }, () => ringOn() && P.ringFillet > 0);
-  note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', ringOn);
+  note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', () => ringOn() && !(P.ringRise > 0));
+  slider(p, 'Raise ring', 'ringRise', 0, 60, 1, 'mm', ringOn);
+  note(p, 'Lifts the hub up inside the shade on a 45° funnel, so the socket sits inside and the shade hangs down around it — from the side you see the shade, not the holder. The funnel prints without support; with Spokes it gets pointed light windows. 20–40 mm hides most sockets.', () => ringOn() && P.ringRise > 0);
+
+  h3(p, 'Vase mode', () => P.mount !== 'twist');
+  toggleRow(p, 'Print the shade in vase mode', 'vase', () => P.mount !== 'twist');
+  slider(p, 'Vase line width', 'vaseWall', 0.4, 1.2, 0.05, 'mm', vaseOn);
+  slider(p, 'Collar height', 'vaseCollar', 4, 25, 0.5, 'mm', () => vaseOn() && ringOn());
+  slider(p, 'Collar wall', 'vaseCollarT', 1, 4, 0.1, 'mm', () => vaseOn() && ringOn());
+  slider(p, 'Collar fit gap', 'vaseFit', 0, 0.6, 0.05, 'mm', () => vaseOn() && ringOn());
+  slider(p, 'Lip under the shade', 'vaseLip', 0.6, 3, 0.1, 'mm', () => vaseOn() && ringOn());
+  note(p, 'The shade exports as its plain outer form: in Bambu Studio turn on <b>Others › Spiral vase</b>, set <b>bottom shell layers to 0</b> (open bottom) and the outer wall line width to the value above — wider lines (0.6–0.8 mm on a 0.4 nozzle) make a much stiffer shade. A single line can’t carry spokes, so the socket ring becomes a separate <b>Vase adapter</b> (Export menu), printed normally: its collar slides up inside the shade’s bottom and the shade’s edge sits on its thin lip, flush with the outside. Glue it (CA or epoxy). Set the shade’s Wall thickness to the same width to preview it.', vaseOn);
+  note(p, 'Vase mode needs the Socket ring or no connection — the twist-lock collar has lugs a single line can’t print.', () => P.vase && P.mount === 'twist');
 
   h3(p, 'Hardware chamber', tableBase);
   {
@@ -3215,12 +3295,15 @@ const busy = document.getElementById('busy');
 // zero-volume specks that CSG can leave where surfaces graze each other: dropped, so a slicer never shows stray bits
 function dropSpecks(m) {
   const pcs = m.decompose().map(keep);
-  return pcs.length > 1 && pcs.some(x => Math.abs(x.volume()) < 1) ? keep(W.Manifold.compose(pcs.filter(x => Math.abs(x.volume()) >= 1))) : m;
+  // a negative piece is a sealed pocket (e.g. a fillet closing over a deep groove): dropping it fills the pocket solid
+  return pcs.length > 1 && pcs.some(x => x.volume() < 1) ? keep(W.Manifold.compose(pcs.filter(x => x.volume() >= 1))) : m;
 }
 function buildPart(name, q) { return dropSpecks(buildPartRaw(name, q)); }
 function buildPartRaw(name, q) {   // watertight part in print orientation
+  if (name === 'vadapter') return vaseAdapter(buildShade(q.n, q.layer), q.seg);
   if (name === 'shade') {
     const S = buildShade(q.n, q.layer);
+    if (vaseOn()) return shadeFill(S);   // the outer form only: the slicer's vase mode makes the single wall
     const body = keep(new W.Manifold(new W.Mesh({ numProp: 3, vertProperties: S.pos, triVerts: S.idx })));
     const conn = shadeConnector(S, q.seg);
     return conn ? keep(body.add(conn)) : body;
@@ -3279,6 +3362,7 @@ document.getElementById('expShade').onclick = () => runExport(combined() ? 'body
 document.getElementById('expBase').onclick = () => runExport('base');
 document.getElementById('expCover').onclick = () => runExport('cover');
 document.getElementById('expLegs').onclick = () => runExport('leg');
+document.getElementById('expVad').onclick = () => runExport('vadapter');
 // Export menu in the app bar
 {
   const btn = document.getElementById('expBtn'), menu = document.getElementById('expMenu');
@@ -3298,7 +3382,7 @@ update();
 Module().then(m => { m.setup(); W = m; busy.classList.remove('on'); invalidate(); })
   .catch(e => { console.error(e); busy.textContent = 'Could not load the geometry engine — serve this folder over http (see README).'; });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline mode unavailable', e));
-window.__lamp = { shellVents, shellRibAngles, intakeLayout, innerPlate, engineFailed, shellCavity, combined, shadeMinNeed, baseSurface, shadeBottomD, changed, refreshAll, shadeBottomInner, coverLock, slotDims, buildCover, buildPart, packBed, plateParts, footR, QUALITY, PRINTERS, get P() { return P; }, get W() { return W; }, update, baseDims, buildShade, shadeConnector, buildBase, gcScope };
+window.__lamp = { LOOKS, applyLook, vaseAdapter, insetStack, shadeFill, vaseOn, shellVents, shellRibAngles, intakeLayout, innerPlate, engineFailed, shellCavity, combined, shadeMinNeed, baseSurface, shadeBottomD, changed, refreshAll, shadeBottomInner, coverLock, slotDims, buildCover, buildPart, packBed, plateParts, footR, QUALITY, PRINTERS, get P() { return P; }, get W() { return W; }, update, baseDims, buildShade, shadeConnector, buildBase, gcScope };
 </script>
 </body>
 </html>

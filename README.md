@@ -10,6 +10,8 @@ A browser-based designer for 3D-printable lampshades and their fittings. Shape t
 - **Surface patterns** (stackable) – vertical ribs, spiral ribs, horizontal rings, wavy rings, diamonds, bubbles, organic noise, each with depth and sharpness, fading out near the connector.
 - **Connectors**
   - *Socket ring* – clamps straight onto an E27, E14, B22, M10 nipple or custom holder (spokes or solid disc).
+    *Raise ring* lifts the hub up inside the shade on a 45° funnel (support-free), so the socket is hidden from the side.
+  - *Vase mode* (socket ring or no connection) – the shade exports as its plain outer form for the slicer's spiral vase mode; a separate *Vase adapter* (socket ring + collar + lip, printed normally) glues inside its bottom.
   - *Twist-lock* – bayonet collar on the shade with 45° chamfered lugs and an optional click detent; locks into a separate part:
     - **Table base** with an **enclosed LED puck** pocket, a **PCB LED puck** seat (push a bare LED board up edgewise through a slot, turn it flat; straight slot for a low base or a finger funnel), or a bulb-socket mount with a holder cavity.
     - **Socket adapter** for pendants.
