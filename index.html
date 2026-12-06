@@ -478,7 +478,7 @@ const DEFAULT = {
   fadeConn: 10, fadeOpen: 4,
   orient: 'table', mount: 'twist',
   fitting: 'E27', holeD: 40.5, socketD: 44,
-  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6,
+  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet',
   baseType: 'table', insert: 'puck', puck: 'p60', puckD: 60, puckH: 8.2, plugD: 20.5, pushHole: false, puckFit: 0, puckRecess: 0,
   slotD: 33, slotH: 5, slotW: 6, seatDepth: 2, slotPlateT: 2, fingerRoom: 4, slotStyle: 'funnel', underPuck: 'flat', underGap: 2, intake: false, intakeN: 4, intakeD: 4, baseStyle: 'plain', baseLock: false, parts: 'two', chamberWall: 2, hollow: true, hollowT: 2, hollowRibs: 6, shellChamfer: 3, shadeBlend: 0, skirt: false, skirtMode: 'auto', skirtPlateT: 2, skirtChamfer: 4, skirtRibs: 3, skirtRibW: 2, baseSides: 6, baseRound: 0.35, baseTwist: 0, basePat: true, basePatScale: 1, baseFade: 3,
   legs: false, legN: 3, legLen: 120, legD: 12, legTaper: 0.6, legSplay: 18, legDepth: 16, legFit: 0.2,
@@ -1062,25 +1062,68 @@ function collarDetentCuts(seg) {
   }
   return out;
 }
+// Fillet (or 45° chamfer) along the joint between the shade ring and the shade's inner wall: a band on top of the ring,
+// its inside face curving from the ring's top up onto the wall, its outside buried in the wall. Built as a closed tube of
+// cross-sections, one per wall column, following the wall's real inner radius at each height. It faces up and inward,
+// so it prints without support.
+function ringFilletSolid(S) {
+  const N = S.N, c = P.ringFillet, T = P.plateT, K = P.ringFilletStyle === 'chamfer' ? 1 : 10;
+  const sec = [];   // cross-section points (r offset from the wall's inner radius at that height, z), going round the loop
+  for (let k = 0; k <= K; k++) {
+    const ph = (1 - k / K) * Math.PI / 2;   // 90° → 0°: from the ring's top to the wall
+    const t = P.ringFilletStyle === 'chamfer' ? k / K : null;
+    sec.push(t !== null ? [-c * (1 - t), T + c * t] : [-c + c * Math.cos(ph), T + c - c * Math.sin(ph)]);
+  }
+  const bury = Math.max(0.3, P.wall * 0.5);
+  sec.push([bury, T + c], [bury, T - 0.05]);
+  sec[0][1] = T - 0.05;   // sink the bottom edge a touch into the ring
+  const L = sec.length, v = new Float32Array(N * L * 3), rAt = [T, T + c].map(z => Array.from({ length: N }, (_, j) => innerRadiusAt(S, z, TAU * j / N)));
+  for (let j = 0; j < N; j++) {
+    const a = TAU * j / N, ca = Math.cos(a), sa = Math.sin(a);
+    for (let q = 0; q < L; q++) {
+      const [dr, z] = sec[q], f = Math.min(1, Math.max(0, (z - T) / c)), r = rAt[0][j] * (1 - f) + rAt[1][j] * f + dr, o = (j * L + q) * 3;
+      v[o] = r * ca; v[o + 1] = r * sa; v[o + 2] = z;
+    }
+  }
+  const tri = [];
+  for (let j = 0; j < N; j++) for (let q = 0; q < L; q++) {
+    const j1 = (j + 1) % N, q1 = (q + 1) % L, a = j * L + q, b = j * L + q1, cc = j1 * L + q1, d = j1 * L + q;
+    tri.push(a, d, cc, a, cc, b);
+  }
+  let m = keep(new W.Manifold(new W.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(tri) })));
+  if (m.status() !== 'NoError' || m.volume() < 0) {   // wound the other way round: flip every triangle
+    for (let i = 0; i < tri.length; i += 3) { const t = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = t; }
+    m = keep(new W.Manifold(new W.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(tri) })));
+  }
+  return m;
+}
 function shadeConnector(S, seg, overlap = 0.4) {
   if (P.mount === 'ring') {
     const holeR = P.holeD / 2, T = P.plateT;
     const contour = arr => { const pts = []; for (let j = 0; j < S.N; j++) { const a = TAU * j / S.N; pts.push([arr[j] * Math.cos(a), arr[j] * Math.sin(a)]); } return pts; };
+    // The ring runs out past the wall's outside over its whole height (the wall can flare out above its bottom edge),
+    // then is cut back to the shade's real outer surface: it fills right up to the wall at every height, leaving no
+    // gap for a fillet to seal over, and nothing pokes out (a spoke is a straight bar whose square-cut corners would).
+    const rOut = new Float64Array(S.N);
+    for (let i = 0; i < S.M && S.rowZ[i] <= T + 1.5; i++) for (let j = 0; j < S.N; j++) { const k = (i * S.N + j) * 3; rOut[j] = Math.max(rOut[j], Math.hypot(S.pos[k], S.pos[k + 1]) + 1); }
     let part;
-    if (P.ringStyle === 'disc') part = extrudeXS([contour(S.rMid0)], T);
+    if (P.ringStyle === 'disc') part = extrudeXS([contour(rOut)], T);
     else {
       const hubR = holeR + P.hubW;
       const list = [cyl(T, hubR, hubR, seg)];
-      const inner = Array.from(S.rIn0, r => Math.max(hubR + 1, r - 3));
-      list.push(extrudeXS([contour(S.rMid0), contour(inner).reverse()], T));
+      const band = Math.max(3, P.ringFillet + 0.5);   // the outer ring is at least as wide as the fillet sitting on it
+      const inner = Array.from(S.rIn0, r => Math.max(hubR + 1, r - band));
+      list.push(extrudeXS([contour(rOut), contour(inner).reverse()], T));
       for (let k = 0; k < P.spokes; k++) {
         const deg = k * 360 / P.spokes + 90;
         const j = Math.round(deg / 360 * S.N) % S.N;
-        const L = S.rMid0[j] - (hubR - 1);
+        const L = rOut[j] - (hubR - 1);
         list.push(rotZ(tr(box(L, P.spokeW, T), hubR - 1, -P.spokeW / 2, 0), deg));
       }
       part = uni(list);
     }
+    part = keep(part.intersect(shadeFill(S)));
+    if (P.ringFillet > 0) part = uni([part, ringFilletSolid(S)]);
     return sub(part, tr(cyl(T + 2, holeR, holeR, seg), 0, 0, -1));
   }
   if (P.mount === 'twist' && !combined()) {
@@ -2788,6 +2831,9 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Spokes', 'spokes', 2, 8, 1, '', () => ringOn() && P.ringStyle === 'spokes');
   slider(p, 'Spoke width', 'spokeW', 3, 16, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
   slider(p, 'Hub width', 'hubW', 3, 14, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
+  slider(p, 'Wall joint fillet', 'ringFillet', 0, 8, 0.5, 'mm', ringOn);
+  segmented(p, 'Joint shape', 'ringFilletStyle', { fillet: 'Fillet', chamfer: 'Chamfer' }, () => ringOn() && P.ringFillet > 0);
+  note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', ringOn);
 
   h3(p, 'Hardware chamber', tableBase);
   {
