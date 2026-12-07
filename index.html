@@ -2935,8 +2935,8 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Spokes', 'spokes', 2, 8, 1, '', () => ringOn() && P.ringStyle === 'spokes');
   slider(p, 'Spoke width', 'spokeW', 3, 16, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes' && !(P.ringRise > 0));
   slider(p, 'Hub width', 'hubW', 3, 14, 0.5, 'mm', () => ringOn() && (P.ringStyle === 'spokes' || P.ringRise > 0));
-  slider(p, 'Wall joint fillet', 'ringFillet', 0, 8, 0.5, 'mm', ringOn);
-  segmented(p, 'Joint shape', 'ringFilletStyle', { fillet: 'Fillet', chamfer: 'Chamfer' }, () => ringOn() && P.ringFillet > 0);
+  slider(p, 'Wall joint fillet', 'ringFillet', 0, 8, 0.5, 'mm', () => ringOn() && !(P.ringRise > 0));
+  segmented(p, 'Joint shape', 'ringFilletStyle', { fillet: 'Fillet', chamfer: 'Chamfer' }, () => ringOn() && P.ringFillet > 0 && !(P.ringRise > 0));
   note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', () => ringOn() && !(P.ringRise > 0));
   slider(p, 'Raise ring', 'ringRise', 0, 60, 1, 'mm', ringOn);
   slider(p, 'Rib thickness', 'ribT', 1.6, 8, 0.1, 'mm', () => ringOn() && P.ringRise > 0 && P.ringStyle === 'spokes');
