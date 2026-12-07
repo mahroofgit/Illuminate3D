@@ -437,8 +437,8 @@ const LOOKS = {
   'Moon': { height: 170, profile: [[0, 70], [0.2, 92], [0.5, 100], [0.8, 90], [1, 64]], smooth: 0.3,
     pat: { noise: { on: true, scale: 10, depth: 1.6, octaves: 3, seed: 4 } },
     baseStyle: 'plain', baseD: 90, baseTopD: 82, baseH: 22, color: '#f4f1ea', baseColor: '#2b2b2d' },
-  'Silk wave': { height: 185, profile: [[0, 70], [0.5, 92], [1, 74]], smooth: 0.2, twist: 70, twistStyle: 'wave', fadeConn: 0, fadeOpen: 0,
-    pat: { ribs: { on: true, count: 5, depth: 9, sharp: 0.8 }, spiral: { on: true, count: 150, turns: 0, depth: 0.5, sharp: 1 } },
+  'Silk wave': { height: 185, profile: [[0, 62], [0.28, 84], [0.5, 80], [0.72, 86], [1, 64]], smooth: 0.2, twist: 26, twistStyle: 'swave', fadeConn: 0, fadeOpen: 0,
+    pat: { ribs: { on: true, count: 7, depth: 20, sharp: 1.4 }, spiral: { on: true, count: 160, turns: 0, depth: 0.6, sharp: 1 } },
     baseStyle: 'plain', baseD: 110, baseTopD: 98, baseH: 26, color: '#f6efe2', baseColor: '#8a5a3a' },
   'Twisted swirl': { height: 170, profile: [[0, 66], [0.45, 94], [1, 72]], smooth: 0.2, twist: 150, twistStyle: 'linear', fadeConn: 0, fadeOpen: 0,
     pat: { ribs: { on: true, count: 3, depth: 14, sharp: 0.7 } },
@@ -628,14 +628,23 @@ function makePattern(Rm) {
 const smoothstepE = (e, x) => e <= 0 ? 1 : x >= e ? 1 : x <= 0 ? 0 : (x /= e, x * x * (3 - 2 * x));
 
 // Builds the shade wall as one closed, indexed mesh in print coordinates (Z up, connector end on the bed).
+// columns round the shade: at least 4 per rib (or diamond) of the finest pattern, so fine ribs don't alias into stripes
+function patCols() {
+  const p = P.pat; let f = 0;
+  if (p.ribs.on) f = Math.max(f, Math.round(p.ribs.count));
+  if (p.spiral.on) f = Math.max(f, Math.round(p.spiral.count));
+  if (p.diamond.on) f = Math.max(f, Math.round(p.diamond.count));
+  return Math.min(1440, Math.ceil(4 * f / 6) * 6);
+}
 function buildShade(N, layer) {
+  N = Math.max(N, patCols());
   const prof = buildProfile(), n = prof.length - 1, H = P.height, W = P.width;
   const pend = P.orient === 'pendant', twistMount = P.mount === 'twist';
   const pr = t => { const x = Math.min(n, Math.max(0, t * n)), i = Math.min(n - 1, Math.floor(x)); return (prof[i] + (prof[i + 1] - prof[i]) * (x - i)) * W; };
   let Rm = 0; for (let i = 0; i <= n; i++) Rm += prof[i] * W; Rm /= n + 1;
   const shapeF = makeShapeF(), patt = makePattern(Rm);
   const twR = P.twist * DEG;
-  const twAt = t => P.twistStyle === 'ease' ? twR * t * t * (3 - 2 * t) : P.twistStyle === 'wave' ? twR * Math.sin(Math.PI * t) : twR * t;
+  const twAt = t => P.twistStyle === 'ease' ? twR * t * t * (3 - 2 * t) : P.twistStyle === 'wave' ? twR * Math.sin(Math.PI * t) : P.twistStyle === 'swave' ? twR * Math.sin(TAU * t) : twR * t;
   const lim = P.overhang * DEG;
   // Lean: above `leanFrom` of its height the body bends over to one side like a bent tube. Its centre line slides
   // sideways as u² (so the bend starts with no kink) and reaches the `lean` angle at the top; each cross-section turns
@@ -944,7 +953,7 @@ function shadeBottomInner(zTop) {
   const pr = t => { const x = Math.min(n, Math.max(0, t * n)), i = Math.min(n - 1, Math.floor(x)); return (prof[i] + (prof[i + 1] - prof[i]) * (x - i)) * W; };
   let Rm = 0; for (let i = 0; i <= n; i++) Rm += prof[i] * W; Rm /= n + 1;
   const shapeF = makeShapeF(), patt = makePattern(Rm), twR = P.twist * DEG;
-  const twAt = t => P.twistStyle === 'ease' ? twR * t * t * (3 - 2 * t) : P.twistStyle === 'wave' ? twR * Math.sin(Math.PI * t) : twR * t;
+  const twAt = t => P.twistStyle === 'ease' ? twR * t * t * (3 - 2 * t) : P.twistStyle === 'wave' ? twR * Math.sin(Math.PI * t) : P.twistStyle === 'swave' ? twR * Math.sin(TAU * t) : twR * t;
   let lo = 1e9;
   for (let k = 0; k <= 6; k++) {
     const z = zTop * k / 6, t = z / H, base = pr(t), tw = twAt(t);
@@ -1471,7 +1480,7 @@ function baseSurface(B) {
   let Rm = 0; if (P.basePat) { const prof = buildProfile(); for (const v of prof) Rm += v * P.width; Rm /= prof.length; }
   const patt = P.basePat ? makePattern(Rm) : null, k = P.basePatScale;
   const turn = match ? P.turn * DEG : 0, Hs = P.height;
-  const slope = P.twistStyle === 'linear' ? P.twist * DEG : P.twistStyle === 'wave' ? P.twist * DEG * Math.PI : 0;
+  const slope = P.twistStyle === 'linear' ? P.twist * DEG : P.twistStyle === 'wave' ? P.twist * DEG * Math.PI : P.twistStyle === 'swave' ? P.twist * DEG * TAU : 0;
   // the shade's body starts on its bed with the inner plate or as one body (base z = f), above the collar otherwise
   const zs0 = f + (skirtOn() || combined() ? 0 : P.collarH);
   const twAt = z => match ? slope * (z - zs0) / Hs : P.baseTwist * DEG * z / H;
@@ -2746,7 +2755,7 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Sides (0 = round)', 'sides', 0, 12, 1);
   slider(p, 'Corner rounding', 'round', 0, 1, 0.01, '', () => P.sides >= 3);
   slider(p, 'Twist', 'twist', -360, 360, 1, '°');
-  segmented(p, 'Twist curve', 'twistStyle', { linear: 'Linear', ease: 'Ease', wave: 'Wave' }, () => P.twist !== 0);
+  segmented(p, 'Twist curve', 'twistStyle', { linear: 'Linear', ease: 'Ease', wave: 'Wave', swave: 'S-wave' }, () => P.twist !== 0);
   h3(p, 'Lean');
   slider(p, 'Lean', 'lean', 0, 35, 0.5, '°');
   note(p, 'Bends the shade over to one side like a nodding flower, by this angle at the top; the rim tilts with it. Only the part above <b>Bend starts at</b> bends, so the bottom, the twist lock and the base stay exactly as they are, and it still prints upright without supports as long as the leaning side stays within your overhang limit: watch the overhang check. A shade that flares out a lot can lean less before it turns red.');
