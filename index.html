@@ -497,7 +497,7 @@ const DEFAULT = {
   fadeConn: 10, fadeOpen: 4,
   orient: 'table', mount: 'twist',
   fitting: 'E27', holeD: 40.5, socketD: 44,
-  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0, ribT: 3, bodyClr: 1,
+  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0, ribT: 3, bodyClr: 1, spokeFillet: 0,
   vase: false, vaseWall: 0.6, vaseFit: 0.15, vaseCollar: 10, vaseCollarT: 1.6, vaseLip: 1.2,
   baseType: 'table', insert: 'puck', puck: 'p60', puckD: 60, puckH: 8.2, plugD: 20.5, pushHole: false, puckFit: 0, puckRecess: 0,
   slotD: 33, slotH: 5, slotW: 6, seatDepth: 2, slotPlateT: 2, fingerRoom: 4, slotStyle: 'funnel', underPuck: 'flat', underGap: 2, intake: false, intakeN: 4, intakeD: 4, baseStyle: 'plain', baseLock: false, parts: 'two', chamberWall: 2, hollow: true, hollowT: 2, hollowRibs: 6, shellChamfer: 3, shadeBlend: 0, skirt: false, skirtMode: 'auto', skirtPlateT: 2, skirtChamfer: 4, skirtRibs: 3, skirtRibW: 2, baseSides: 6, baseRound: 0.35, baseTwist: 0, basePat: true, basePatScale: 1, baseFade: 3,
@@ -1126,6 +1126,18 @@ function ringFilletSolid(S) {
   }
   return m;
 }
+// Fillets in plan where a spoke or rib (width w, along +x) meets the hub (radius hubR): a concave arc of radius f on
+// each side, tangent to the spoke's side and to the hub's rim, as a prism h tall from z0. It sits inside the hub's own
+// height, so its underside is just a little more of the hub's.
+function spokeHubFillet(hubR, w, f, z0, h) {
+  const hw = w / 2, cx = Math.sqrt(Math.max(0, (hubR + f) ** 2 - (hw + f) ** 2)), cy = hw + f;
+  const a0 = -Math.PI / 2, a1 = Math.atan2(-cy, -cx), K = 12, arc = [];
+  for (let k = 0; k <= K; k++) { const a = a0 + (a1 - a0) * k / K; arc.push([cx + f * Math.cos(a), cy + f * Math.sin(a)]); }
+  const ph = arc[K], s = (hubR - 1) / hubR;
+  const half = [[hubR - 1, 0], [cx + 0.01, 0], ...arc, [ph[0] * s, ph[1] * s]];
+  const other = half.map(([x, y]) => [x, -y]).reverse();
+  return [tr(extrudeXS([half], h), 0, 0, z0), tr(extrudeXS([other], h), 0, 0, z0)];
+}
 function shadeConnector(S, seg, overlap = 0.4) {
   if (P.mount === 'ring') {
     const holeR = P.holeD / 2, T = P.plateT;
@@ -1151,7 +1163,8 @@ function shadeConnector(S, seg, overlap = 0.4) {
         const r0 = Math.min(bodyR, hubR - 0.5), t = P.ribT;
         const fin = extrudeXS([[[hubR - 1, rise + T], [hubR - 1, rise], [r0, rise], [r0 + rise, 0], [big, 0], [big, rise + T]]], t);
         const upright = tr(rot(fin, [90, 0, 0]), 0, t / 2, 0);
-        for (let k = 0; k < P.spokes; k++) list.push(rotZ(upright, k * 360 / P.spokes + 90));
+        const fl = P.spokeFillet > 0 ? spokeHubFillet(hubR, t, P.spokeFillet, rise, T) : [];
+        for (let k = 0; k < P.spokes; k++) { list.push(rotZ(upright, k * 360 / P.spokes + 90)); for (const m of fl) list.push(rotZ(m, k * 360 / P.spokes + 90)); }
         part = uni(list);
       } else {
         // solid funnel: a 45° cone from the hub down and out to the wall, T thick across the slope, with a flat band
@@ -1171,6 +1184,7 @@ function shadeConnector(S, seg, overlap = 0.4) {
         const j = Math.round(deg / 360 * S.N) % S.N;
         const L = rOut[j] - (hubR - 1);
         list.push(rotZ(tr(box(L, P.spokeW, T), hubR - 1, -P.spokeW / 2, 0), deg));
+        if (P.spokeFillet > 0) for (const m of spokeHubFillet(hubR, P.spokeW, P.spokeFillet, 0, T)) list.push(rotZ(m, deg));
       }
       part = uni(list);
     }
@@ -2926,6 +2940,7 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', () => ringOn() && !(P.ringRise > 0));
   slider(p, 'Raise ring', 'ringRise', 0, 60, 1, 'mm', ringOn);
   slider(p, 'Rib thickness', 'ribT', 1.6, 8, 0.1, 'mm', () => ringOn() && P.ringRise > 0 && P.ringStyle === 'spokes');
+  slider(p, 'Spoke-to-hub fillet', 'spokeFillet', 0, 10, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
   slider(p, 'Holder body clearance', 'bodyClr', 0.3, 5, 0.1, 'mm', () => ringOn() && P.ringRise > 0);
   note(p, 'Lifts the hub up inside the shade, so the socket sits inside and the shade hangs down around it — from the side you see the shade, not the holder. With <b>Spokes</b> the hub is held by upright ribs (fins on edge) running out to the wall, their undersides sloping 45° so they print without support; the hub ring bridges between them, so more ribs mean shorter bridges. With <b>Solid disc</b> it sits on a 45° funnel. The hub always reaches past the <b>Holder body Ø</b> (above), so the holder’s shoulder bears on it, and the ribs or funnel stay that clearance away from the body. 20–40 mm hides most sockets.', () => ringOn() && P.ringRise > 0);
 
