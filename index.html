@@ -810,16 +810,32 @@ function buildShade(N, layer) {
   const pos = new Float32Array(NM * 2 * 3), rowZ = new Float64Array(M), rowMinIn = new Float64Array(M);
   const O = new Float64Array(N), I = new Float64Array(N);
   let maxR = 0, zTopMax = 0;
+  // all rows first, so the wall can be thickened from the outside's real slope (needs the rows above and below)
+  const OA = new Float64Array(NM), IA = new Float64Array(NM), rowL = new Float64Array(M), rowPh = new Float64Array(M);
   for (let i = 0; i < M; i++) {
-    let z, L = 0, lc = 1, ls = 0;
-    if (i < nT) {
-      const s = i / nT; z = zStart + s * transH;
-      flare.row(s, O, I);   // neck rows (see makeNeck)
-    } else {
-      const zz = (i - nT) / nB * H; z = zb + zz; rowBody(zz, O, I);
-      L = leanAt(zz); const ph = Math.atan(leanSlope(zz)); lc = Math.cos(ph); ls = Math.sin(ph);
+    if (i < nT) { const s = i / nT; rowZ[i] = zStart + s * transH; flare.row(s, O, I); }
+    else { const zz = (i - nT) / nB * H; rowZ[i] = zb + zz; rowBody(zz, O, I); rowL[i] = leanAt(zz); rowPh[i] = Math.atan(leanSlope(zz)); }
+    OA.set(O, i * N); IA.set(I, i * N);
+  }
+  // Even wall: the inner surface sits the wall thickness in from the outside measured square to it, not straight in
+  // toward the axis. Where the outside slants (up/down with the profile or a ring pattern, sideways on a lobe flank,
+  // knurl facet or twisting rib), a straight-in offset makes the wall thinner than set, and the slicer then drops
+  // lines and leaves gaps. Body rows only; the twist-lock neck keeps its own wall.
+  const dA = TAU / N;
+  for (let i = Math.max(nT, 1); i < M - 1; i++) {
+    for (let j = 0; j < N; j++) {
+      const k = i * N + j, r = OA[k];
+      // steeper of the two one-sided slopes: at the bottom of a V groove the two sides cancel in a central difference,
+      // but the wall still has to clear both flanks
+      const gz = Math.max(Math.abs(OA[k + N] - r) / (rowZ[i + 1] - rowZ[i]), Math.abs(r - OA[k - N]) / (rowZ[i] - rowZ[i - 1]));
+      const gt = Math.max(Math.abs(OA[i * N + (j + 1) % N] - r), Math.abs(r - OA[i * N + (j + N - 1) % N])) / (dA * r);
+      const f = Math.min(3, Math.sqrt(1 + gz * gz + gt * gt));
+      IA[k] = Math.max(1, blendT && rowZ[i] - zb < blendH ? blendMin : 0, Math.min(IA[k], r - P.wall * f));
     }
-    rowZ[i] = z;
+  }
+  for (let i = 0; i < M; i++) {
+    const z = rowZ[i], L = rowL[i], lc = Math.cos(rowPh[i]), ls = Math.sin(rowPh[i]);
+    O.set(OA.subarray(i * N, i * N + N)); I.set(IA.subarray(i * N, i * N + N));
     let mi = 1e9;
     const put = (k, r, j) => {   // a point of this row's cross-section, turned square to the bent centre line
       const x0 = r * cosA[j], y0 = r * sinA[j];
