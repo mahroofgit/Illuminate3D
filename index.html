@@ -497,7 +497,7 @@ const DEFAULT = {
   fadeConn: 10, fadeOpen: 4,
   orient: 'table', mount: 'twist',
   fitting: 'E27', holeD: 40.5, socketD: 44,
-  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0,
+  ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0, ribT: 3, bodyClr: 1,
   vase: false, vaseWall: 0.6, vaseFit: 0.15, vaseCollar: 10, vaseCollarT: 1.6, vaseLip: 1.2,
   baseType: 'table', insert: 'puck', puck: 'p60', puckD: 60, puckH: 8.2, plugD: 20.5, pushHole: false, puckFit: 0, puckRecess: 0,
   slotD: 33, slotH: 5, slotW: 6, seatDepth: 2, slotPlateT: 2, fingerRoom: 4, slotStyle: 'funnel', underPuck: 'flat', underGap: 2, intake: false, intakeN: 4, intakeD: 4, baseStyle: 'plain', baseLock: false, parts: 'two', chamberWall: 2, hollow: true, hollowT: 2, hollowRibs: 6, shellChamfer: 3, shadeBlend: 0, skirt: false, skirtMode: 'auto', skirtPlateT: 2, skirtChamfer: 4, skirtRibs: 3, skirtRibW: 2, baseSides: 6, baseRound: 0.35, baseTwist: 0, basePat: true, basePatScale: 1, baseFade: 3,
@@ -1138,22 +1138,26 @@ function shadeConnector(S, seg, overlap = 0.4) {
     let part;
     const rise = P.ringRise;
     if (rise > 0) {
-      // Raised ring: the hub sits `rise` up inside the shade, carried on a 45° funnel that runs down and out to the wall
-      // (a flat band along the bottom where the wall is wider than the funnel). The socket then sits up inside the
-      // shade, out of sight. The funnel leans 45°, so it prints without support; its plate is T thick across the slope.
-      const hubR = holeR + P.hubW, tv = T * Math.SQRT2, big = S.maxR + 10, rb0 = hubR + T - tv;
-      part = revolve([[holeR, rise], [rb0, rise], [rb0 + rise, 0], [big, 0], [big, T], [hubR + rise, T], [hubR, rise + T], [holeR, rise + T]], 360, seg);
+      // Raised ring: the hub sits `rise` up inside the shade, so the socket sits up inside it, out of sight. The
+      // holder's body hangs below the hub: the hub reaches past it (so the body's shoulder bears on the hub and can't
+      // pull through), and nothing below the hub comes within `bodyClr` of it.
+      const bodyR = P.socketD / 2 + P.bodyClr, hubR = Math.max(holeR + P.hubW, P.socketD / 2 + 2), big = S.maxR + 10;
       if (P.ringStyle === 'spokes') {
-        // light windows between the spokes, pointed toward the hub: their upper edges climb ≥ 40°, so no bridging
-        const n = P.spokes, minIn = Math.min(...S.rIn0);
-        const ra = hubR + 1.5, rb = Math.min(hubR + rise - 2, minIn - 3), t30 = Math.tan(30 * DEG);
-        const yl = Math.min((rb - ra) * t30, rb * Math.sin(Math.PI / n) - P.spokeW / 2 - 1);
-        if (rb - ra > 6 && yl > 2) {
-          const xa = ra + yl / t30, win = extrudeXS([[[ra, 0], [xa, -yl], [rb, -yl], [rb, yl], [xa, yl]]], rise + T + 4);
-          const cuts = [];
-          for (let k = 0; k < n; k++) cuts.push(rotZ(tr(win, 0, 0, -2), k * 360 / n + 90 + 180 / n));
-          part = sub(part, uni(cuts));
-        }
+        // vertical ribs: flat fins standing on edge, from the hub straight out to the wall. Their tops are level with
+        // the hub's top; their undersides run down and out at 45° from beside the holder's body to the wall (or the
+        // bed), so they print without support and carry the load in their full height, not through a thin plate.
+        // The hub ring bridges from rib to rib.
+        const list = [revolve([[holeR, rise], [hubR, rise], [hubR, rise + T], [holeR, rise + T]], 360, seg)];
+        const r0 = Math.min(bodyR, hubR - 0.5), t = P.ribT;
+        const fin = extrudeXS([[[hubR - 1, rise + T], [hubR - 1, rise], [r0, rise], [r0 + rise, 0], [big, 0], [big, rise + T]]], t);
+        const upright = tr(rot(fin, [90, 0, 0]), 0, t / 2, 0);
+        for (let k = 0; k < P.spokes; k++) list.push(rotZ(upright, k * 360 / P.spokes + 90));
+        part = uni(list);
+      } else {
+        // solid funnel: a 45° cone from the hub down and out to the wall, T thick across the slope, with a flat band
+        // along the bottom where the wall is wider than the cone
+        const tv = T * Math.SQRT2, rb0 = Math.max(hubR + T - tv, bodyR);
+        part = revolve([[holeR, rise], [rb0, rise], [rb0 + rise, 0], [big, 0], [big, T], [Math.max(hubR, rb0 + tv - T) + rise, T], [Math.max(hubR, rb0 + tv - T), rise + T], [holeR, rise + T]], 360, seg);
       }
     } else if (P.ringStyle === 'disc') part = extrudeXS([contour(rOut)], T);
     else {
@@ -2915,13 +2919,15 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   h3(p, 'Shade ring', ringOn);
   segmented(p, 'Style', 'ringStyle', { spokes: 'Spokes', disc: 'Solid disc' }, ringOn);
   slider(p, 'Spokes', 'spokes', 2, 8, 1, '', () => ringOn() && P.ringStyle === 'spokes');
-  slider(p, 'Spoke width', 'spokeW', 3, 16, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
-  slider(p, 'Hub width', 'hubW', 3, 14, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes');
+  slider(p, 'Spoke width', 'spokeW', 3, 16, 0.5, 'mm', () => ringOn() && P.ringStyle === 'spokes' && !(P.ringRise > 0));
+  slider(p, 'Hub width', 'hubW', 3, 14, 0.5, 'mm', () => ringOn() && (P.ringStyle === 'spokes' || P.ringRise > 0));
   slider(p, 'Wall joint fillet', 'ringFillet', 0, 8, 0.5, 'mm', ringOn);
   segmented(p, 'Joint shape', 'ringFilletStyle', { fillet: 'Fillet', chamfer: 'Chamfer' }, () => ringOn() && P.ringFillet > 0);
   note(p, 'A rounded (or 45°) band along the joint where the ring meets the shade’s wall, on the ring’s top side: stiffer, and no sharp inside corner to crack or catch dust. It faces up, so it prints without support. 0 leaves a plain corner.', () => ringOn() && !(P.ringRise > 0));
   slider(p, 'Raise ring', 'ringRise', 0, 60, 1, 'mm', ringOn);
-  note(p, 'Lifts the hub up inside the shade on a 45° funnel, so the socket sits inside and the shade hangs down around it — from the side you see the shade, not the holder. The funnel prints without support; with Spokes it gets pointed light windows. 20–40 mm hides most sockets.', () => ringOn() && P.ringRise > 0);
+  slider(p, 'Rib thickness', 'ribT', 1.6, 8, 0.1, 'mm', () => ringOn() && P.ringRise > 0 && P.ringStyle === 'spokes');
+  slider(p, 'Holder body clearance', 'bodyClr', 0.3, 5, 0.1, 'mm', () => ringOn() && P.ringRise > 0);
+  note(p, 'Lifts the hub up inside the shade, so the socket sits inside and the shade hangs down around it — from the side you see the shade, not the holder. With <b>Spokes</b> the hub is held by upright ribs (fins on edge) running out to the wall, their undersides sloping 45° so they print without support; the hub ring bridges between them, so more ribs mean shorter bridges. With <b>Solid disc</b> it sits on a 45° funnel. The hub always reaches past the <b>Holder body Ø</b> (above), so the holder’s shoulder bears on it, and the ribs or funnel stay that clearance away from the body. 20–40 mm hides most sockets.', () => ringOn() && P.ringRise > 0);
 
   h3(p, 'Vase mode', () => P.mount !== 'twist');
   toggleRow(p, 'Print the shade in vase mode', 'vase', () => P.mount !== 'twist');
