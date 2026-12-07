@@ -446,6 +446,15 @@ const LOOKS = {
   'Ribbon twist': { height: 180, profile: [[0, 64], [0.5, 86], [1, 70]], smooth: 0.2, twist: 220, twistStyle: 'ease', fadeConn: 0, fadeOpen: 0,
     pat: { ribs: { on: true, count: 4, depth: 10, sharp: 1.2 }, spiral: { on: true, count: 120, turns: 0, depth: 0.4, sharp: 1 } },
     baseStyle: 'plain', baseD: 104, baseTopD: 92, baseH: 26, color: '#f4eee6', baseColor: '#2b2b2d' },
+  'Pillow stack': { height: 190, profile: [[0, 62], [1, 62]], curve: 'linear', smooth: 0, fadeConn: 0, fadeOpen: 0,
+    pat: { rings: { on: true, count: 5, depth: 10, sharp: 0.5, shift: 0.5 }, diamond: { on: true, count: 100, rows: 46, depth: 0.9 } },
+    baseStyle: 'plain', baseD: 112, baseTopD: 108, baseH: 34, color: '#f7efe0', baseColor: '#8f8170' },
+  'Square puffs': { height: 170, profile: [[0, 66], [1, 66]], curve: 'linear', smooth: 0, sides: 4, round: 0.5, fadeConn: 0, fadeOpen: 0,
+    pat: { rings: { on: true, count: 4, depth: 11, sharp: 0.5, shift: 0.5 }, diamond: { on: true, count: 100, rows: 40, depth: 0.9 } },
+    baseStyle: 'custom', baseSides: 4, baseRound: 0.5, baseD: 132, baseTopD: 128, baseH: 30, basePat: false, color: '#f29a3a', baseColor: '#6e3b1e' },
+  'Chevron pillows': { height: 150, profile: [[0, 62], [1, 72]], smooth: 0, sides: 4, round: 0.55, fadeConn: 0, fadeOpen: 0,
+    pat: { wavy: { on: true, count: 3, waves: 4, amp: 2.2, depth: 11, sharp: 0.5, shift: 0.5 }, diamond: { on: true, count: 100, rows: 36, depth: 0.9 } },
+    baseStyle: 'custom', baseSides: 0, baseD: 108, baseTopD: 84, baseH: 85, basePat: false, color: '#f6c26b', baseColor: '#b5552b' },
   'Spiral cone': { height: 180, profile: [[0, 66], [1, 108]], curve: 'linear', smooth: 0,
     pat: { spiral: { on: true, count: 18, turns: 0.7, depth: 3, sharp: 1.2 } },
     baseStyle: 'custom', baseSides: 0, baseD: 96, baseTopD: 82, baseH: 70, basePat: true, color: '#7fb3c8', baseColor: '#e9e2d6' },
@@ -479,8 +488,8 @@ const DEFAULT = {
   pat: {
     ribs:    { on: false, count: 24, depth: 2, sharp: 1.5 },
     spiral:  { on: true, count: 24, turns: 0.6, depth: 2.5, sharp: 1.5 },
-    rings:   { on: false, count: 20, depth: -1.5, sharp: 2 },
-    wavy:    { on: false, count: 14, waves: 6, amp: 1.5, depth: 2, sharp: 1.5 },
+    rings:   { on: false, count: 20, depth: -1.5, sharp: 2, shift: 0 },
+    wavy:    { on: false, count: 14, waves: 6, amp: 1.5, depth: 2, sharp: 1.5, shift: 0 },
     diamond: { on: false, count: 20, rows: 10, depth: 2.5 },
     bubbles: { on: false, count: 18, size: 0.85, depth: 2.5 },
     noise:   { on: false, scale: 25, depth: 2.5, octaves: 3, seed: 7 },
@@ -593,8 +602,8 @@ function makePattern(Rm) {
   const sh = (w, s) => Math.pow(Math.max(0, w), s);
   if (p.ribs.on) { const n = Math.round(p.ribs.count), { depth: d, sharp: s } = p.ribs; L.push(a => d * sh(0.5 + 0.5 * Math.cos(n * a), s)); }
   if (p.spiral.on) { const n = Math.round(p.spiral.count), tw = p.spiral.turns * TAU, { depth: d, sharp: s } = p.spiral; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * (a + tw * t)), s)); }
-  if (p.rings.on) { const n = p.rings.count, { depth: d, sharp: s } = p.rings; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t), s)); }
-  if (p.wavy.on) { const n = p.wavy.count, wv = Math.round(p.wavy.waves), { amp, depth: d, sharp: s } = p.wavy; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t + amp * Math.sin(wv * a)), s)); }
+  if (p.rings.on) { const n = p.rings.count, ph = TAU * (p.rings.shift || 0), { depth: d, sharp: s } = p.rings; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t + ph), s)); }
+  if (p.wavy.on) { const n = p.wavy.count, ph = TAU * (p.wavy.shift || 0), wv = Math.round(p.wavy.waves), { amp, depth: d, sharp: s } = p.wavy; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t + ph + amp * Math.sin(wv * a)), s)); }
   if (p.diamond.on) {
     const n = Math.round(p.diamond.count), rows = p.diamond.rows, d = p.diamond.depth;
     const tri = x => 1 - 2 * Math.abs(x - Math.floor(x) - 0.5);
@@ -2838,17 +2847,17 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
 // Pattern tab
 {
   const p = document.getElementById('p-pattern');
-  note(p, 'Patterns stack on top of each other and follow the twist. Negative depth carves grooves instead of ridges.');
+  note(p, 'Patterns stack on top of each other and follow the twist. Negative depth carves grooves instead of ridges. Rings at sharpness 0.5 make puffy pillow tiers with a V between them (Shift 0.5 starts and ends on a V); fine Diamonds (100+ around, shallow) give a knurled basket-like mesh.');
   let c = card(p, 'Vertical ribs', 'pat.ribs.on');
-  slider(c, 'Count', 'pat.ribs.count', 3, 120, 1); slider(c, 'Depth', 'pat.ribs.depth', -6, 6, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.ribs.sharp', 0.2, 8, 0.05);
+  slider(c, 'Count', 'pat.ribs.count', 3, 240, 1); slider(c, 'Depth', 'pat.ribs.depth', -10, 25, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.ribs.sharp', 0.2, 8, 0.05);
   c = card(p, 'Spiral ribs', 'pat.spiral.on');
-  slider(c, 'Count', 'pat.spiral.count', 3, 120, 1); slider(c, 'Turns', 'pat.spiral.turns', -3, 3, 0.01); slider(c, 'Depth', 'pat.spiral.depth', -6, 6, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.spiral.sharp', 0.2, 8, 0.05);
+  slider(c, 'Count', 'pat.spiral.count', 3, 240, 1); slider(c, 'Turns', 'pat.spiral.turns', -3, 3, 0.01); slider(c, 'Depth', 'pat.spiral.depth', -6, 10, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.spiral.sharp', 0.2, 8, 0.05);
   c = card(p, 'Horizontal rings', 'pat.rings.on');
-  slider(c, 'Count', 'pat.rings.count', 1, 100, 0.5); slider(c, 'Depth', 'pat.rings.depth', -6, 6, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.rings.sharp', 0.2, 8, 0.05);
+  slider(c, 'Count', 'pat.rings.count', 1, 100, 0.5); slider(c, 'Depth', 'pat.rings.depth', -10, 20, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.rings.sharp', 0.2, 8, 0.05); slider(c, 'Shift', 'pat.rings.shift', 0, 1, 0.01);
   c = card(p, 'Wavy rings', 'pat.wavy.on');
-  slider(c, 'Rings', 'pat.wavy.count', 1, 60, 0.5); slider(c, 'Waves around', 'pat.wavy.waves', 1, 24, 1); slider(c, 'Wave height', 'pat.wavy.amp', 0, 6, 0.05); slider(c, 'Depth', 'pat.wavy.depth', -6, 6, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.wavy.sharp', 0.2, 8, 0.05);
+  slider(c, 'Rings', 'pat.wavy.count', 1, 60, 0.5); slider(c, 'Waves around', 'pat.wavy.waves', 1, 24, 1); slider(c, 'Wave height', 'pat.wavy.amp', 0, 6, 0.05); slider(c, 'Depth', 'pat.wavy.depth', -10, 20, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.wavy.sharp', 0.2, 8, 0.05); slider(c, 'Shift', 'pat.wavy.shift', 0, 1, 0.01);
   c = card(p, 'Diamonds', 'pat.diamond.on');
-  slider(c, 'Around', 'pat.diamond.count', 4, 80, 1); slider(c, 'Rows', 'pat.diamond.rows', 1, 50, 0.5); slider(c, 'Depth', 'pat.diamond.depth', -6, 6, 0.1, 'mm');
+  slider(c, 'Around', 'pat.diamond.count', 4, 240, 1); slider(c, 'Rows', 'pat.diamond.rows', 1, 150, 0.5); slider(c, 'Depth', 'pat.diamond.depth', -6, 6, 0.1, 'mm');
   c = card(p, 'Bubbles', 'pat.bubbles.on');
   slider(c, 'Around', 'pat.bubbles.count', 6, 60, 1); slider(c, 'Size', 'pat.bubbles.size', 0.3, 1.15, 0.01); slider(c, 'Depth', 'pat.bubbles.depth', -6, 6, 0.1, 'mm');
   c = card(p, 'Organic noise', 'pat.noise.on');
