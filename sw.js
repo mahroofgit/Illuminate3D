@@ -1,6 +1,6 @@
 // Offline support: the page itself is fetched network-first (so updates show up when online),
 // everything else is served from the cache first. Bump CACHE when vendor files change.
-const CACHE = 'illuminate3d-v84';
+const CACHE = 'illuminate3d-v85';
 const ASSETS = [
   './',
   './index.html',

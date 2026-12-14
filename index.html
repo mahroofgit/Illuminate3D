@@ -455,6 +455,9 @@ const LOOKS = {
   'Chevron pillows': { height: 150, profile: [[0, 62], [1, 72]], smooth: 0, sides: 4, round: 0.55, fadeConn: 0, fadeOpen: 0,
     pat: { wavy: { on: true, count: 3, waves: 4, amp: 2.2, depth: 11, sharp: 0.5, shift: 0.5 }, diamond: { on: true, count: 100, rows: 36, depth: 0.9 } },
     baseStyle: 'custom', baseSides: 0, baseD: 108, baseTopD: 84, baseH: 85, basePat: false, color: '#f6c26b', baseColor: '#b5552b' },
+  'Coral pleats': { height: 190, wall: 1.2, profile: [[0, 58], [1, 58]], curve: 'linear', smooth: 0, fadeConn: 0, fadeOpen: 0,
+    pat: { pleats: { on: true, count: 72, depth: 16, full: 0.5, vary: 0.55, lobes: 5, waves: 2, sway: 5 } },
+    baseStyle: 'plain', baseD: 118, baseTopD: 112, baseH: 30, color: '#f08a3c', baseColor: '#3a3a3c' },
   'Spiral cone': { height: 180, profile: [[0, 66], [1, 108]], curve: 'linear', smooth: 0,
     pat: { spiral: { on: true, count: 18, turns: 0.7, depth: 3, sharp: 1.2 } },
     baseStyle: 'custom', baseSides: 0, baseD: 96, baseTopD: 82, baseH: 70, basePat: true, color: '#7fb3c8', baseColor: '#e9e2d6' },
@@ -487,6 +490,7 @@ const DEFAULT = {
   sides: 0, round: 0.35, twist: 0, twistStyle: 'linear', lean: 0, leanFrom: 0.3, leanDir: 0, flareShape: false, wall: 1.6,
   pat: {
     ribs:    { on: false, count: 24, depth: 2, sharp: 1.5 },
+    pleats:  { on: false, count: 72, depth: 14, full: 0.5, vary: 0.5, lobes: 5, waves: 2, sway: 5 },
     spiral:  { on: true, count: 24, turns: 0.6, depth: 2.5, sharp: 1.5 },
     rings:   { on: false, count: 20, depth: -1.5, sharp: 2, shift: 0 },
     wavy:    { on: false, count: 14, waves: 6, amp: 1.5, depth: 2, sharp: 1.5, shift: 0 },
@@ -498,7 +502,7 @@ const DEFAULT = {
   orient: 'table', mount: 'twist',
   fitting: 'E27', holeD: 40.5, socketD: 44,
   ringStyle: 'spokes', spokes: 4, spokeW: 7, hubW: 6, plateT: 2.6, ringFillet: 0, ringFilletStyle: 'fillet', ringRise: 0, ribT: 3, bodyClr: 1, spokeFillet: 0,
-  vase: false, vaseWall: 0.6, vaseFit: 0.15, vaseCollar: 10, vaseCollarT: 1.6, vaseLip: 1.2,
+  vase: false, vaseWall: 0.6, vaseFit: 0.15, vaseCollar: 10, vaseCollarT: 1.6, vaseLip: 1.2, vaseOver: 4,
   baseType: 'table', insert: 'puck', puck: 'p60', puckD: 60, puckH: 8.2, plugD: 20.5, pushHole: false, puckFit: 0, puckRecess: 0,
   slotD: 33, slotH: 5, slotW: 6, seatDepth: 2, slotPlateT: 2, fingerRoom: 4, slotStyle: 'funnel', underPuck: 'flat', underGap: 2, intake: false, intakeN: 4, intakeD: 4, baseStyle: 'plain', baseLock: false, parts: 'two', chamberWall: 2, hollow: true, hollowT: 2, hollowRibs: 6, shellChamfer: 3, shadeBlend: 0, skirt: false, skirtMode: 'auto', skirtPlateT: 2, skirtChamfer: 4, skirtRibs: 3, skirtRibW: 2, baseSides: 6, baseRound: 0.35, baseTwist: 0, basePat: true, basePatScale: 1, baseFade: 3,
   legs: false, legN: 3, legLen: 120, legD: 12, legTaper: 0.6, legSplay: 18, legDepth: 16, legFit: 0.2,
@@ -601,6 +605,17 @@ function makePattern(Rm) {
   const p = P.pat, L = [];
   const sh = (w, s) => Math.pow(Math.max(0, w), s);
   if (p.ribs.on) { const n = Math.round(p.ribs.count), { depth: d, sharp: s } = p.ribs; L.push(a => d * sh(0.5 + 0.5 * Math.cos(n * a), s)); }
+  if (p.pleats.on) {
+    // deep hollow folds standing out from the body: a squared-off wave (parallel sides, rounded tips). `full` is the share of
+    // the pitch a fold takes; its depth swells and shrinks round and up the shade, and it sways sideways with the swells
+    const q = p.pleats, n = Math.round(q.count), lb = Math.round(q.lobes), K = 2.6, c0 = Math.cos(Math.PI * q.full);
+    const lo = Math.tanh(K * (-1 - c0)), hi = Math.tanh(K * (1 - c0)), sw = Math.min(q.sway * DEG, 0.6 / lb);
+    L.push((a, t) => {
+      const w = TAU * q.waves * t, u = a + sw * Math.sin(lb * a) * Math.sin(w);
+      const swell = 0.5 + 0.5 * Math.cos(lb * u) * Math.cos(w);
+      return q.depth * (1 - q.vary * swell) * (Math.tanh(K * (Math.cos(n * u) - c0)) - lo) / (hi - lo);
+    });
+  }
   if (p.spiral.on) { const n = Math.round(p.spiral.count), tw = p.spiral.turns * TAU, { depth: d, sharp: s } = p.spiral; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * (a + tw * t)), s)); }
   if (p.rings.on) { const n = p.rings.count, ph = TAU * (p.rings.shift || 0), { depth: d, sharp: s } = p.rings; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t + ph), s)); }
   if (p.wavy.on) { const n = p.wavy.count, ph = TAU * (p.wavy.shift || 0), wv = Math.round(p.wavy.waves), { amp, depth: d, sharp: s } = p.wavy; L.push((a, t) => d * sh(0.5 + 0.5 * Math.cos(n * TAU * t + ph + amp * Math.sin(wv * a)), s)); }
@@ -638,8 +653,13 @@ const smoothstepE = (e, x) => e <= 0 ? 1 : x >= e ? 1 : x <= 0 ? 0 : (x /= e, x 
 
 // Builds the shade wall as one closed, indexed mesh in print coordinates (Z up, connector end on the bed).
 // columns round the shade: at least 4 per rib (or diamond) of the finest pattern, so fine ribs don't alias into stripes
+const pleatsOn = () => P.pat.pleats.on && P.pat.pleats.depth > 0;
+const wallT = () => vaseOn() ? P.vaseWall : P.wall;   // vase mode: the slicer's single line is the wall
+// deep pleats on a twist-lock shade grow out of the neck gradually enough to print without support
+const fadeLow = () => Math.max(P.fadeConn, pleatsOn() && P.mount === 'twist' ? P.pat.pleats.depth * 1.6 : 0);
 function patCols() {
   const p = P.pat; let f = 0;
+  if (p.pleats.on) f = Math.round(p.pleats.count) * 2.5;   // near-radial sides: 10 columns a pleat
   if (p.ribs.on) f = Math.max(f, Math.round(p.ribs.count));
   if (p.spiral.on) f = Math.max(f, Math.round(p.spiral.count));
   if (p.diamond.on) f = Math.max(f, Math.round(p.diamond.count));
@@ -681,8 +701,8 @@ function buildShade(N, layer) {
     const base = pr(tU), tw = twAt(tU);
     const t0 = Math.max(0, tU - 0.004), t1 = Math.min(1, tU + 0.004);   // one-sided at the ends, so divide by the real span
     const d = (pr(t1) - pr(t0)) / ((t1 - t0) * H);
-    const wh = P.wall * Math.min(2, Math.sqrt(1 + d * d));
-    const fade = smoothstepE(P.fadeConn, zb + neckH) * smoothstepE(P.fadeOpen, H - zb);
+    const wh = wallT() * Math.min(2, Math.sqrt(1 + d * d));
+    const fade = smoothstepE(fadeLow(), zb + neckH) * smoothstepE(P.fadeOpen, H - zb);
     const zU = tU * H;
     for (let j = 0; j < N; j++) {
       const a = ang[j] - tw;
@@ -737,7 +757,7 @@ function buildShade(N, layer) {
     // one row of the body's surface at height zz below its start (zz <= 0), with outline radius b
     const surf = (zz, b, out, pat) => {
       const tU = tUz(zz), tw = w0 + wS * zz;
-      const fade = pat ? smoothstepE(P.fadeConn, zz + neckH) * smoothstepE(P.fadeOpen, H - zz) : 0;
+      const fade = pat ? smoothstepE(fadeLow(), zz + neckH) * smoothstepE(P.fadeOpen, H - zz) : 0;
       for (let j = 0; j < N; j++) {
         const a = ang[j] - tw;
         let r = b * shapeF(a);
@@ -822,7 +842,29 @@ function buildShade(N, layer) {
   // knurl facet or twisting rib), a straight-in offset makes the wall thinner than set, and the slicer then drops
   // lines and leaves gaps. Body rows only; the twist-lock neck keeps its own wall.
   const dA = TAU / N;
-  for (let i = Math.max(nT, 1); i < M - 1; i++) {
+  // Pleats: their sides run almost straight out, where no straight-in offset works. Each row's inner outline is instead
+  // the true offset: on every column, the nearest point to the axis that a disc of the wall's thickness, rolled along
+  // the outside, reaches.
+  if (pleatsOn()) for (let i = nT; i < M; i++) {
+    const up = Math.min(M - 1, i + 1), dn = Math.max(nT, i - 1), R = OA.subarray(i * N, i * N + N), best = new Float64Array(N).fill(1e9);
+    for (let j = 0; j < N; j++) {
+      const j1 = (j + 1) % N, r0 = R[j], r1 = R[j1];
+      const gz = (OA[up * N + j] - OA[dn * N + j]) / (rowZ[up] - rowZ[dn]), gt = (r1 - R[(j + N - 1) % N]) / (2 * dA * r0);
+      const t = wallT() * Math.min(2, Math.sqrt(1 + gz * gz / (1 + gt * gt)));   // sloping up/down: wider in a level cut
+      const n = Math.max(1, Math.ceil(Math.hypot(r1 - r0, r0 * dA) / (t * 0.35)));
+      for (let s = 0; s < n; s++) {
+        const u = s / n, r = r0 + (r1 - r0) * u, reach = Math.ceil(t / (r * dA)) + 1;
+        for (let d = -reach; d <= reach + 1; d++) {
+          const da = (d - u) * dA, off = r * Math.sin(da);
+          if (Math.abs(off) >= t) continue;
+          const q = (j + d + N) % N, x = r * Math.cos(da) - Math.sqrt(t * t - off * off);
+          if (x < best[q]) best[q] = x;
+        }
+      }
+    }
+    for (let j = 0; j < N; j++) IA[i * N + j] = Math.max(1, best[j]);
+  }
+  else for (let i = Math.max(nT, 1); i < M - 1; i++) {
     for (let j = 0; j < N; j++) {
       const k = i * N + j, r = OA[k];
       // steeper of the two one-sided slopes: at the bottom of a V groove the two sides cancel in a central difference,
@@ -830,7 +872,7 @@ function buildShade(N, layer) {
       const gz = Math.max(Math.abs(OA[k + N] - r) / (rowZ[i + 1] - rowZ[i]), Math.abs(r - OA[k - N]) / (rowZ[i] - rowZ[i - 1]));
       const gt = Math.max(Math.abs(OA[i * N + (j + 1) % N] - r), Math.abs(r - OA[i * N + (j + N - 1) % N])) / (dA * r);
       const f = Math.min(3, Math.sqrt(1 + gz * gz + gt * gt));
-      IA[k] = Math.max(1, blendT && rowZ[i] - zb < blendH ? blendMin : 0, Math.min(IA[k], r - P.wall * f));
+      IA[k] = Math.max(1, blendT && rowZ[i] - zb < blendH ? blendMin : 0, Math.min(IA[k], r - wallT() * f));
     }
   }
   for (let i = 0; i < M; i++) {
@@ -972,7 +1014,7 @@ function skirtDims(B) {
 // Cached, since the panels ask on every refresh.
 let sbiKey = '', sbiVal = 0;
 function shadeBottomInner(zTop) {
-  const key = JSON.stringify([P.profile, P.curve, P.smooth, P.height, P.width, P.aspect, P.sides, P.round, P.twist, P.twistStyle, P.wall, P.pat, P.fadeConn, zTop]);
+  const key = JSON.stringify([P.profile, P.curve, P.smooth, P.height, P.width, P.aspect, P.sides, P.round, P.twist, P.twistStyle, P.wall, P.pat, fadeLow(), zTop]);
   if (key === sbiKey) return sbiVal;
   const prof = buildProfile(), n = prof.length - 1, H = P.height, W = P.width;
   const pr = t => { const x = Math.min(n, Math.max(0, t * n)), i = Math.min(n - 1, Math.floor(x)); return (prof[i] + (prof[i + 1] - prof[i]) * (x - i)) * W; };
@@ -983,7 +1025,7 @@ function shadeBottomInner(zTop) {
   for (let k = 0; k <= 6; k++) {
     const z = zTop * k / 6, t = z / H, base = pr(t), tw = twAt(t);
     const d = (pr(Math.min(1, t + 0.004)) - pr(t)) / (0.004 * H), wh = P.wall * Math.min(2, Math.sqrt(1 + d * d));
-    const fade = smoothstepE(P.fadeConn, z) * smoothstepE(P.fadeOpen, H - z);
+    const fade = smoothstepE(fadeLow(), z) * smoothstepE(P.fadeOpen, H - z);
     for (let j = 0; j < 180; j++) {
       const a = TAU * j / 180 - tw;
       const r = Math.max(base * shapeF(a) + (fade > 0 ? fade * patt(a, t, z, base) : 0), P.wall + 2);
@@ -1166,8 +1208,9 @@ function shadeConnector(S, seg, overlap = 0.4) {
     // gap for a fillet to seal over, and nothing pokes out (a spoke is a straight bar whose square-cut corners would).
     const rOut = new Float64Array(S.N);
     for (let i = 0; i < S.M && S.rowZ[i] <= T + 1.5; i++) for (let j = 0; j < S.N; j++) { const k = (i * S.N + j) * 3; rOut[j] = Math.max(rOut[j], Math.hypot(S.pos[k], S.pos[k + 1]) + 1); }
+    const rise = P.ringRise, env = pleatsOn() ? pleatEnv(S, T + 1.5) : null;
+    if (env && !(rise > 0)) rOut.set(env.map(r => r + 1.2));   // pleats: stop at the folds' inner edges, buried in their wall
     let part;
-    const rise = P.ringRise;
     if (rise > 0) {
       // Raised ring: the hub sits `rise` up inside the shade, so the socket sits up inside it, out of sight. The
       // holder's body hangs below the hub: the hub reaches past it (so the body's shoulder bears on the hub and can't
@@ -1195,7 +1238,7 @@ function shadeConnector(S, seg, overlap = 0.4) {
       const hubR = holeR + P.hubW;
       const list = [hubSolid(holeR - 0.5, hubR, P.spokeW, P.spokeFillet, P.spokes, 0, T, seg)];
       const band = Math.max(3, P.ringFillet + 0.5);   // the outer ring is at least as wide as the fillet sitting on it
-      const inner = Array.from(S.rIn0, r => Math.max(hubR + 1, r - band));
+      const inner = Array.from(env || S.rIn0, r => Math.max(hubR + 1, r - (env ? Math.max(8, band) : band)));
       list.push(extrudeXS([contour(rOut), contour(inner).reverse()], T));
       for (let k = 0; k < P.spokes; k++) {
         const deg = k * 360 / P.spokes + 90;
@@ -1208,7 +1251,7 @@ function shadeConnector(S, seg, overlap = 0.4) {
     // trimmed a little inside the outer surface: buried in the wall, but never sharing its faces (coincident faces
     // can union into edges shared by four triangles, which slicers flag as non-manifold)
     part = keep(part.intersect(shadeFill(S, 0.3)));
-    if (P.ringFillet > 0 && !(rise > 0)) part = uni([part, ringFilletSolid(S)]);
+    if (P.ringFillet > 0 && !(rise > 0) && !env) part = uni([part, ringFilletSolid(S)]);
     return sub(part, tr(cyl(T + rise + 2, holeR, holeR, seg), 0, 0, -1));
   }
   if (P.mount === 'twist' && !combined()) {
@@ -1665,28 +1708,51 @@ const rowXS = (S, i) => { const pts = [], o = i * S.N * 3; for (let j = 0; j < S
 // the shade's outside, offset in by d (a true offset, so ribs and lobes keep an even gap), as 1 mm slabs from z0 to z1;
 // each slab fits inside every row of the outside it spans, so it never pokes through a twisting or flaring wall
 function insetStack(S, d, z0, z1, step = 1) {
-  const list = [];
+  const list = [], tol = step > 1 ? 0.12 : 0.02;
   for (let z = z0; z < z1 - 1e-6; z += step) {
     const h = Math.min(step, z1 - z);
     let cs = null;
     for (let i = 0; i < S.M; i++) {
       if (S.rowZ[i] < z - 0.6 || S.rowZ[i] > z + h + 0.6) continue;
-      const c = keep(rowXS(S, i).offset(-d, 'Round', 2, 48));
+      const c = keep(keep(rowXS(S, i).simplify(tol)).offset(-d, 'Round', 2, 24));
       cs = cs ? keep(cs.intersect(c)) : c;
     }
-    if (cs && !cs.isEmpty()) list.push(tr(keep(cs.extrude(h)), 0, 0, z));
+    if (cs && !cs.isEmpty()) list.push(tr(keep(keep(cs.simplify(tol)).extrude(h)), 0, 0, z));
   }
   return uni(list);
 }
-function vaseAdapter(S, seg) {
+// Pleated shades: the radius of the folds' inner edges all round (the smallest outside radius within a pleat either side),
+// over the rows from the bottom up to z. A ring or collar meets the shade there and leaves the pleats standing free.
+function pleatEnv(S, z) {
+  const N = S.N, lo = new Float64Array(N).fill(1e9), out = new Float64Array(N), w = Math.ceil(N / P.pat.pleats.count);
+  for (let i = 0; i < S.M && (i === 0 || S.rowZ[i] <= z); i++) for (let j = 0; j < N; j++) { const k = (i * N + j) * 3; lo[j] = Math.min(lo[j], Math.hypot(S.pos[k], S.pos[k + 1])); }
+  for (let j = 0; j < N; j++) { let m = 1e9; for (let d = -w; d <= w; d++) m = Math.min(m, lo[(j + d + N) % N]); out[j] = m; }
+  return out;
+}
+const polar = (arr, d = 0) => { const n = arr.length, pts = []; for (let j = 0; j < n; j++) { const a = TAU * j / n; pts.push([(arr[j] + d) * Math.cos(a), (arr[j] + d) * Math.sin(a)]); } return pts; };
+// The adapter's bed is the lip's underside, `vaseLip` below the shade's bottom edge. A flat ring moves down onto it; a raised
+// ring's ribs or cone get feet down to it, so nothing starts in mid-air.
+function ringOnBed(ring, outline, rise) {
+  if (!(rise > 0)) return keep(tr(ring, 0, 0, -P.vaseLip).intersect(tr(extrudeXS([outline], P.vaseLip + P.plateT + 1), 0, 0, -P.vaseLip)));
+  const foot = keep(ring.slice(0.05));
+  return foot.isEmpty() ? ring : uni([ring, tr(keep(foot.extrude(P.vaseLip + 0.06)), 0, 0, -P.vaseLip)]);
+}
+function vaseAdapter(S, seg, step = 1) {   // step: slab height of the fitted collar; the preview takes taller ones
   const T = P.plateT, rise = P.ringRise > 0 ? P.ringRise : 0, d1 = P.vaseWall + P.vaseFit, d2 = d1 + P.vaseCollarT, holeR = P.holeD / 2;
   // the collar reaches at least to where the ring meets the wall
   const hubR = holeR + P.hubW, rMin = Math.min(...S.rOut0) - d1;
   const zMeet = rise > 0 ? Math.min(rise + T, Math.max(T, rise + T - (rMin - hubR))) : T + (P.ringFillet > 0 ? P.ringFillet : 0);
   const top = Math.max(P.vaseCollar, zMeet + 2);
-  const outer = insetStack(S, d1, 0, Math.max(top, rise + T + 1));
-  const ring = keep(shadeConnector(S, seg).intersect(outer));
-  const collar = keep(insetStack(S, d1, 0, top).subtract(insetStack(S, d2, -1, top + 1)));
+  if (pleatsOn()) {   // a plain band inside the folds' inner edges, on a flat ring that reaches out under the pleats
+    const env = pleatEnv(S, Math.max(top, rise + T) + 1), h = Math.max(top, rise + T + 1);
+    const ring = ringOnBed(keep(shadeConnector(S, seg).intersect(extrudeXS([polar(env, -d1)], h))), polar(env, -d1), rise);
+    const collar = sub(extrudeXS([polar(env, -d1)], top), tr(extrudeXS([polar(env, -d2)], top + 2), 0, 0, -1));
+    const lip = tr(sub(extrudeXS([polar(env, P.vaseOver)], P.vaseLip + 0.01), tr(extrudeXS([polar(env, -Math.max(d2, 8))], P.vaseLip + 2), 0, 0, -1)), 0, 0, -P.vaseLip);
+    return tr(sub(uni([ring, collar, lip]), tr(cyl(rise + T + P.vaseLip + 4, holeR, holeR, seg), 0, 0, -P.vaseLip - 1)), 0, 0, P.vaseLip);
+  }
+  const outer = insetStack(S, d1, 0, Math.max(top, rise + T + 1), step);
+  const ring = ringOnBed(keep(shadeConnector(S, seg).intersect(outer)), rowXS(S, 0).toPolygons()[0], rise);
+  const collar = keep(insetStack(S, d1, 0, top, step).subtract(insetStack(S, d2, -1, top + 1, step)));
   const lipXS = keep(rowXS(S, 0).subtract(keep(rowXS(S, 0).offset(-d2, 'Round', 2, 48))));
   const lip = tr(keep(lipXS.extrude(P.vaseLip + 0.01)), 0, 0, -P.vaseLip);
   const all = sub(uni([ring, collar, lip]), tr(cyl(rise + T + 4, holeR, holeR, seg), 0, 0, -P.vaseLip - 1));
@@ -2138,13 +2204,14 @@ function update() {
   clearGroup(shadeGroup); clearGroup(baseGroup); clearGroup(ghostGroup); clearGroup(coverGroup); clearGroup(legGroup);
   connMat.color.set(P.color); baseMat.color.set(combined() ? P.color : P.baseColor);
   // in the cutaway the shade and connector are merged into one solid, so the section shows no seams where they overlap
-  const merged = view3.cut && W && P.mount !== 'none', wallCut = W && combined();
+  const merged = view3.cut && W && P.mount !== 'none' && !vaseOn(), wallCut = W && combined();
   if (!merged && !wallCut) addSolid(shadeGroup, geo, shadeMat, capShadeMat);
 
   let connVol = 0, baseVol = 0, coverVol = 0, legVol = 0, baseBox = null, baseOv = null;
   const B = baseDims();
   if (W) gcScope(() => {
-    const c = shadeConnector(S, 96, merged ? 0.4 : 0);
+    // vase mode: the shade and its glue-in adapter are two parts, shown as they go together
+    const c = vaseOn() ? (P.mount === 'ring' ? tr(vaseAdapter(S, 96, 3), 0, 0, -P.vaseLip) : null) : shadeConnector(S, 96, merged ? 0.4 : 0);
     if (wallCut) { /* the wall goes in once the base's cuts are known */ }
     else if (c && merged) {
       const body = keep(new W.Manifold(new W.Mesh({ numProp: 3, vertProperties: S.pos, triVerts: S.idx })));
@@ -2188,7 +2255,7 @@ function update() {
   const fit = FITTINGS[P.fitting] || FITTINGS.E27;
   let lightZ = null;
   if (P.mount === 'ring' || (twist && B.insert === 'socket')) {
-    const z0 = twist ? B.f - P.plateT : P.mount === 'ring' ? P.ringRise + (vaseOn() ? P.vaseLip : 0) : 0, br = P.holeD / 2 - 0.5;
+    const z0 = twist ? B.f - P.plateT : P.mount === 'ring' ? (vaseOn() && !(P.ringRise > 0) ? -P.vaseLip : P.ringRise) : 0, br = P.holeD / 2 - 0.5;
     ghostGroup.add(zCyl(P.socketD / 2 - 1, P.socketD / 2 - 1, 42, z0 - 44));
     ghostGroup.add(zCyl(br, br, 14, z0 - 2));
     ghostGroup.add(zCyl(fit.bulbR * 0.45, fit.bulbR * 0.5, fit.bulbZ - fit.bulbR * 0.6 - 12, z0 + 12, glowMat));
@@ -2225,7 +2292,7 @@ function update() {
   for (const m of [...ghostGroup.children]) if (m.isMesh) addCap(m, m.geometry, m.material === glowMat || m.material === tapeMat ? capGlowMat : capHwMat);
   if (lightZ === null) { glowEmit.set(0, 0, S.zEnd / 2); glowU.uBeam.value = 0; }
   bulbLight.position.set(0, 0, lightZ ?? S.zEnd / 2);
-  glowU.uWall.value = P.wall;
+  glowU.uWall.value = wallT();
   applyLight();
 
   // checks
@@ -2245,6 +2312,11 @@ function update() {
   if (fits && plate.length > 1) {
     const ok = !!packBed(plate, pr.x, pr.y);
     checks.push([ok, ok ? `All ${plate.length} parts fit on one plate together` : `The ${plate.length} parts don’t fit on one plate — export them one by one`]);
+  }
+  if (pleatsOn()) {
+    const q = P.pat.pleats; let lo = 1e9; for (const r of pleatEnv(S, 1e9)) lo = Math.min(lo, r);
+    const w = wallT(), pitch = TAU * lo / q.count, gap = pitch * Math.min(q.full, 1 - q.full), ok = gap >= 2 * w;
+    checks.push([ok, ok ? `Pleats ≈${fmt(pitch * q.full)} mm wide at the root, room for two ${fmt(w)} mm walls` : `Pleats or the gaps between them are only ≈${fmt(gap)} mm at the root, too tight for two ${fmt(w)} mm walls — use fewer pleats or a wider shade`]);
   }
   if (P.mount === 'ring') {
     const minIn = Math.min(...S.rIn0);
@@ -2888,6 +2960,9 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   note(p, 'Patterns stack on top of each other and follow the twist. Negative depth carves grooves instead of ridges. Rings at sharpness 0.5 make puffy pillow tiers with a V between them (Shift 0.5 starts and ends on a V); fine Diamonds (100+ around, shallow) give a knurled basket-like mesh.');
   let c = card(p, 'Vertical ribs', 'pat.ribs.on');
   slider(c, 'Count', 'pat.ribs.count', 3, 240, 1); slider(c, 'Depth', 'pat.ribs.depth', -10, 25, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.ribs.sharp', 0.2, 8, 0.05);
+  c = card(p, 'Deep pleats', 'pat.pleats.on');
+  slider(c, 'Count', 'pat.pleats.count', 12, 120, 1); slider(c, 'Depth', 'pat.pleats.depth', 2, 25, 0.5, 'mm'); slider(c, 'Fullness', 'pat.pleats.full', 0.35, 0.65, 0.01); slider(c, 'Swell', 'pat.pleats.vary', 0, 0.9, 0.01);
+  slider(c, 'Swells around', 'pat.pleats.lobes', 1, 12, 1); slider(c, 'Swells up', 'pat.pleats.waves', 0, 5, 0.25); slider(c, 'Sway', 'pat.pleats.sway', 0, 15, 0.5, '°');
   c = card(p, 'Spiral ribs', 'pat.spiral.on');
   slider(c, 'Count', 'pat.spiral.count', 3, 240, 1); slider(c, 'Turns', 'pat.spiral.turns', -3, 3, 0.01); slider(c, 'Depth', 'pat.spiral.depth', -6, 10, 0.1, 'mm'); slider(c, 'Sharpness', 'pat.spiral.sharp', 0.2, 8, 0.05);
   c = card(p, 'Horizontal rings', 'pat.rings.on');
@@ -2971,7 +3046,8 @@ const socketInsert = () => twistOn() && (P.insert === 'socket' || P.baseType ===
   slider(p, 'Collar wall', 'vaseCollarT', 1, 4, 0.1, 'mm', () => vaseOn() && ringOn());
   slider(p, 'Collar fit gap', 'vaseFit', 0, 0.6, 0.05, 'mm', () => vaseOn() && ringOn());
   slider(p, 'Lip under the shade', 'vaseLip', 0.6, 3, 0.1, 'mm', () => vaseOn() && ringOn());
-  note(p, 'The shade exports as its plain outer form: in Bambu Studio turn on <b>Others › Spiral vase</b>, set <b>bottom shell layers to 0</b> (open bottom) and the outer wall line width to the value above — wider lines (0.6–0.8 mm on a 0.4 nozzle) make a much stiffer shade. A single line can’t carry spokes, so the socket ring becomes a separate <b>Vase adapter</b> (Export menu), printed normally: its collar slides up inside the shade’s bottom and the shade’s edge sits on its thin lip, flush with the outside. Glue it (CA or epoxy). Set the shade’s Wall thickness to the same width to preview it.', vaseOn);
+  slider(p, 'Ring under the pleats', 'vaseOver', 0, 15, 0.5, 'mm', () => vaseOn() && ringOn() && pleatsOn());
+  note(p, 'The shade exports as its plain outer form: in Bambu Studio turn on <b>Others › Spiral vase</b>, set <b>bottom shell layers to 0</b> (open bottom) and the outer wall line width to the value above — wider lines (0.6–0.8 mm on a 0.4 nozzle) make a much stiffer shade. A single line can’t carry spokes, so the socket ring becomes a separate <b>Vase adapter</b> (Export menu), printed normally: its collar slides up inside the shade’s bottom and the shade’s edge sits on its thin lip, flush with the outside. Glue it (CA or epoxy). On a shade with Deep pleats the adapter is a plain ring and band that meet the folds’ inner edges, and the pleats stand free around it.', vaseOn);
   note(p, 'Vase mode needs the Socket ring or no connection — the twist-lock collar has lugs a single line can’t print.', () => P.vase && P.mount === 'twist');
 
   h3(p, 'Hardware chamber', tableBase);
@@ -3173,7 +3249,7 @@ function randomize() {
   pt.spiral.count = Math.round(rr(10, 48)); pt.spiral.turns = rr(-1, 1); pt.spiral.depth = rr(1, 3.5);
   pt.rings.count = rr(8, 40); pt.wavy.count = rr(6, 24); pt.wavy.waves = Math.round(rr(3, 10)); pt.wavy.amp = rr(0.5, 3);
   pt.diamond.count = Math.round(rr(10, 30)); pt.diamond.rows = rr(5, 16);
-  pt.bubbles.count = Math.round(rr(10, 26)); pt.noise.seed = Math.round(rr(1, 99)); pt.noise.scale = rr(10, 40);
+  pt.pleats.count = Math.round(rr(30, 60)); pt.pleats.depth = rr(5, 14); pt.bubbles.count = Math.round(rr(10, 26)); pt.noise.seed = Math.round(rr(1, 99)); pt.noise.scale = rr(10, 40);
   refreshAll(); invalidate();
 }
 
@@ -3475,7 +3551,7 @@ update();
 Module().then(m => { m.setup(); W = m; busy.classList.remove('on'); invalidate(); })
   .catch(e => { console.error(e); busy.textContent = 'Could not load the geometry engine — serve this folder over http (see README).'; });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline mode unavailable', e));
-window.__lamp = { stlBlob, stlIssues, cleanForExport, LOOKS, applyLook, vaseAdapter, insetStack, shadeFill, vaseOn, shellVents, shellRibAngles, intakeLayout, innerPlate, engineFailed, shellCavity, combined, shadeMinNeed, baseSurface, shadeBottomD, changed, refreshAll, shadeBottomInner, coverLock, slotDims, buildCover, buildPart, packBed, plateParts, footR, QUALITY, PRINTERS, get P() { return P; }, get W() { return W; }, update, baseDims, buildShade, shadeConnector, buildBase, gcScope };
+window.__lamp = { stlBlob, stlIssues, cleanForExport, LOOKS, applyLook, vaseAdapter, insetStack, pleatEnv, shadeFill, vaseOn, shellVents, shellRibAngles, intakeLayout, innerPlate, engineFailed, shellCavity, combined, shadeMinNeed, baseSurface, shadeBottomD, changed, refreshAll, shadeBottomInner, coverLock, slotDims, buildCover, buildPart, packBed, plateParts, footR, QUALITY, PRINTERS, get P() { return P; }, get W() { return W; }, update, baseDims, buildShade, shadeConnector, buildBase, gcScope };
 </script>
 </body>
 </html>
